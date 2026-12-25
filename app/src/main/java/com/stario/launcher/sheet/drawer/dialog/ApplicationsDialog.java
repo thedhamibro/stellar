@@ -142,6 +142,9 @@ public class ApplicationsDialog extends SheetDialogFragment {
                 behavior.addSheetCallback(new SheetBehavior.SheetCallback() {
                     private static final int HASH = 2345678;
 
+                    // once per opening, so closing search leaves the drawer usable
+                    private boolean searchOpened = false;
+
                     @Override
                     public void onSlide(@NonNull View sheet, float slideOffset) {
                         if (getType() == SheetType.BOTTOM_SHEET) {
@@ -164,6 +167,8 @@ public class ApplicationsDialog extends SheetDialogFragment {
                     @Override
                     public void onStateChanged(@NonNull View sheet, int newState) {
                         if (newState == SheetBehavior.STATE_COLLAPSED) {
+                            searchOpened = false;
+
                             if (isAdded()) {
                                 try {
                                     getChildFragmentManager()
@@ -188,6 +193,11 @@ public class ApplicationsDialog extends SheetDialogFragment {
                         } else if (newState == SheetBehavior.STATE_EXPANDED) {
                             searchContainer.setTranslationY(0);
                             searchContainer.setTranslationX(0);
+
+                            if (!searchOpened) {
+                                searchOpened = true;
+                                openSearchWithDrawer();
+                            }
                         }
                     }
 
@@ -229,6 +239,16 @@ public class ApplicationsDialog extends SheetDialogFragment {
         search.setOnClickListener(view -> showSearch(true));
 
         return root;
+    }
+
+    private void openSearchWithDrawer() {
+        boolean enabled = activity.getApplicationContext()
+                .getSharedPreferences(Entry.SEARCH)
+                .getBoolean(SearchFragment.SEARCH_ON_DRAWER_OPEN, false);
+
+        if (enabled && isAdded() && !getChildFragmentManager().isStateSaved()) {
+            showSearch(true);
+        }
     }
 
     private void showSearch(boolean animate) {

@@ -74,6 +74,8 @@ public class SearchFragment extends Fragment {
 
     public static final String TAG = "SearchFragment";
     public static final String SEARCH_HIDDEN_APPS = "com.stario.SEARCH_HIDDEN_APPS";
+    public static final String QUICK_OPEN_APPS = "com.stario.QUICK_OPEN_APPS";
+    public static final String SEARCH_ON_DRAWER_OPEN = "com.stario.SEARCH_ON_DRAWER_OPEN";
     public static final int MAX_APP_QUERY_ITEMS = 4;
 
     private SearchLayoutTransition searchLayoutTransition;
@@ -536,7 +538,7 @@ public class SearchFragment extends Fragment {
                     if (base.getVisibility() == View.VISIBLE) {
                         appAdapter.update(query);
 
-                        if (typing) {
+                        if (typing && searchPreferences.getBoolean(QUICK_OPEN_APPS, true)) {
                             appAdapter.launchFullMatch();
                         }
 

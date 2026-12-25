@@ -425,6 +425,23 @@ public class Settings extends ThemedActivity {
                         searchPrefs.edit()
                                 .putBoolean(SearchFragment.SEARCH_HIDDEN_APPS, checked)
                                 .apply());
+
+        // Quick Open Apps
+        setupSwitch(findViewById(R.id.quick_open_apps), findViewById(R.id.quick_open_apps_container),
+                searchPrefs.getBoolean(SearchFragment.QUICK_OPEN_APPS, true),
+                (button, checked) ->
+                        searchPrefs.edit()
+                                .putBoolean(SearchFragment.QUICK_OPEN_APPS, checked)
+                                .apply());
+
+        // Open Search With Drawer
+        setupSwitch(findViewById(R.id.search_on_drawer_open),
+                findViewById(R.id.search_on_drawer_open_container),
+                searchPrefs.getBoolean(SearchFragment.SEARCH_ON_DRAWER_OPEN, false),
+                (button, checked) ->
+                        searchPrefs.edit()
+                                .putBoolean(SearchFragment.SEARCH_ON_DRAWER_OPEN, checked)
+                                .apply());
     }
 
     private void initMiscSection() {
