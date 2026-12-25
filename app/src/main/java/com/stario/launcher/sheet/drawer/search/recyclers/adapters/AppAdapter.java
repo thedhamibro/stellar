@@ -31,6 +31,7 @@ import com.stario.launcher.apps.LauncherApplication;
 import com.stario.launcher.apps.ProfileApplicationManager;
 import com.stario.launcher.apps.ProfileManager;
 import com.stario.launcher.preferences.Entry;
+import com.stario.launcher.preferences.Vibrations;
 import com.stario.launcher.sheet.drawer.RecyclerApplicationAdapter;
 import com.stario.launcher.sheet.drawer.search.JaroWinklerDistance;
 import com.stario.launcher.sheet.drawer.search.SearchFragment;
@@ -44,13 +45,16 @@ import java.util.List;
 public class AppAdapter extends RecyclerApplicationAdapter
         implements Searchable {
     private final SharedPreferences preferences;
+    private final ThemedActivity activity;
     private List<LauncherApplication> applications;
+    private LauncherApplication onlyFullMatch;
     private RecyclerView recyclerView;
     private String currentQuery;
 
     public AppAdapter(ThemedActivity activity) {
         super(activity, null, InflationType.SYNCED);
 
+        this.activity = activity;
         this.applications = new ArrayList<>();
         this.currentQuery = "";
         this.preferences = activity.getApplicationContext()
@@ -82,12 +86,14 @@ public class AppAdapter extends RecyclerApplicationAdapter
     public void update(String query) {
         List<LauncherApplication> filteredList = new ArrayList<>();
 
+        int exact = 0;
         int starting = 0;
         int containing = 0;
         int close = 0;
 
-        if (query != null && !query.isEmpty()) {
-            String filterPattern = query.toLowerCase();
+        String filterPattern = query == null ? "" : query.trim().toLowerCase();
+
+        if (!filterPattern.isEmpty()) {
 
             List<ProfileApplicationManager> profileManagers =
                     ProfileManager.getInstance().getProfiles();
@@ -103,16 +109,21 @@ public class AppAdapter extends RecyclerApplicationAdapter
                     if (application != null) {
                         String lowercaseLabel = application.getLabel().toLowerCase();
 
-                        if (lowercaseLabel.startsWith(filterPattern)) {
-                            filteredList.add(starting++, application);
+                        if (lowercaseLabel.trim().equals(filterPattern)) {
+                            filteredList.add(exact++, application);
+                        } else if (lowercaseLabel.startsWith(filterPattern)) {
+                            filteredList.add(exact + starting++, application);
                         } else if (lowercaseLabel.contains(filterPattern)) {
-                            filteredList.add(starting + containing++, application);
+                            filteredList.add(exact + starting + containing++, application);
                         } else if (JaroWinklerDistance.getScore(lowercaseLabel, filterPattern) > 0.87d) {
-                            filteredList.add(starting + containing + close++, application);
+                            filteredList.add(exact + starting + containing + close++, application);
                         }
                     }
                 }
             }
+
+            // a full name counts only if no other app name continues from it
+            onlyFullMatch = exact == 1 && starting == 0 ? filteredList.get(0) : null;
 
             if (filteredList.size() >
                     SearchFragment.MAX_APP_QUERY_ITEMS) {
@@ -120,8 +131,12 @@ public class AppAdapter extends RecyclerApplicationAdapter
             }
         }
 
+        if (filterPattern.isEmpty()) {
+            onlyFullMatch = null;
+        }
+
         applications = filteredList;
-        currentQuery = query;
+        currentQuery = filterPattern;
 
         Runnable runnable = () -> {
             notifyDataSetChanged();
@@ -135,24 +150,33 @@ public class AppAdapter extends RecyclerApplicationAdapter
         }
     }
 
+    /**
+     * Launches the top result. Works from the data, so it doesn't depend
+     * on the row having been laid out yet.
+     */
     @Override
     public boolean submit() {
-        if (recyclerView != null &&
-                recyclerView.getLayoutManager() != null &&
-                recyclerView.getVisibility() == View.VISIBLE) {
-            View view = recyclerView.getLayoutManager()
-                    .findViewByPosition(0);
-
-            if (view != null) {
-                view.callOnClick();
-
-                return true;
-            } else {
-                return false;
-            }
+        if (applications.isEmpty()) {
+            return false;
         }
 
-        return false;
+        launch(applications.get(0));
+
+        return true;
+    }
+
+    /**
+     * Launches the app whose full name was typed, if the name is unambiguous.
+     */
+    public void launchFullMatch() {
+        if (onlyFullMatch != null) {
+            launch(onlyFullMatch);
+        }
+    }
+
+    private void launch(LauncherApplication application) {
+        Vibrations.getInstance().vibrate();
+        application.launch(activity);
     }
 
     private void updateRecyclerVisibility() {

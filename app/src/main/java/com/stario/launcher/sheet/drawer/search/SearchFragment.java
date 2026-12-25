@@ -455,32 +455,45 @@ public class SearchFragment extends Fragment {
         }
 
         search.setOnEditorActionListener((view, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_GO) {
-                if (searchPreferences.getBoolean(WebAdapter.SEARCH_RESULTS, false)) {
-                    if (webContainer.getVisibility() != View.VISIBLE) {
-                        searchLayoutTransition.setAnimate(false);
-                        searchLayoutTransition.cancel();
+            boolean enterKey = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER;
 
-                        base.setVisibility(View.GONE);
-                        webContainer.setVisibility(View.VISIBLE);
-                        searching.setVisibility(View.VISIBLE);
-                        unauthorized.setVisibility(View.GONE);
-                    }
-
-                    Editable text = search.getText();
-                    if (text != null && text.length() > 0) {
-                        webAdapter.update(text.toString());
-
-                        return true;
-                    }
-                }
-
-                if (base.getVisibility() == View.VISIBLE) {
-                    return appAdapter.submit() || autosuggestAdapter.submit() || optionAdapter.submit();
-                }
+            if (actionId != EditorInfo.IME_ACTION_GO && !enterKey) {
+                return false;
             }
 
-            return false;
+            // a hardware key reports both press and release, act only once
+            if (enterKey && event.getAction() != KeyEvent.ACTION_DOWN) {
+                return true;
+            }
+
+            Editable text = search.getText();
+            String query = text == null ? "" : text.toString().trim();
+
+            if (query.isEmpty()) {
+                return true;
+            }
+
+            if (base.getVisibility() == View.VISIBLE && appAdapter.submit()) {
+                return true;
+            }
+
+            if (searchPreferences.getBoolean(WebAdapter.SEARCH_RESULTS, false)) {
+                if (webContainer.getVisibility() != View.VISIBLE) {
+                    searchLayoutTransition.setAnimate(false);
+                    searchLayoutTransition.cancel();
+
+                    base.setVisibility(View.GONE);
+                    webContainer.setVisibility(View.VISIBLE);
+                    searching.setVisibility(View.VISIBLE);
+                    unauthorized.setVisibility(View.GONE);
+                }
+
+                webAdapter.update(query);
+
+                return true;
+            }
+
+            return autosuggestAdapter.submit(query);
         });
 
         if (!Utils.isMinimumSDK(Build.VERSION_CODES.TIRAMISU)) {
@@ -490,6 +503,7 @@ public class SearchFragment extends Fragment {
         search.addTextChangedListener(new TextWatcher() {
             private static final int SUGGESTION_PROCESS_INTERVAL = 200;
             private long lastRegisteredTimestamp = 0;
+            private int previousLength = 0;
 
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -516,8 +530,16 @@ public class SearchFragment extends Fragment {
                 });
 
                 if (filteredQuery.equals(query)) {
+                    boolean typing = query.length() > previousLength;
+                    previousLength = query.length();
+
                     if (base.getVisibility() == View.VISIBLE) {
                         appAdapter.update(query);
+
+                        if (typing) {
+                            appAdapter.launchFullMatch();
+                        }
+
                         optionAdapter.update(query);
 
                         long timeStamp = System.currentTimeMillis();
