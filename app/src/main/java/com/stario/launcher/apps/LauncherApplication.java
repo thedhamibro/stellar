@@ -17,6 +17,7 @@
 
 package com.stario.launcher.apps;
 
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
@@ -27,6 +28,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.stario.launcher.themes.ThemedActivity;
+import com.stario.launcher.preferences.Entry;
 import com.stario.launcher.utils.Utils;
 
 import java.util.UUID;
@@ -62,7 +64,25 @@ public class LauncherApplication implements Comparable<LauncherApplication> {
             activity.getSystemService(LauncherApps.class)
                     .startMainActivity(info.getComponentName(),
                             handle, null, null);
+
+            SharedPreferences launches = activity.getApplicationContext()
+                    .getSharedPreferences(Entry.APP_LAUNCHES);
+            launches.edit()
+                    .putInt(getLaunchKey(), getLaunchCount(launches) + 1)
+                    .apply();
         }
+    }
+
+    /**
+     * How often this app was opened from the launcher
+     */
+    public int getLaunchCount(@NonNull SharedPreferences launches) {
+        return launches.getInt(getLaunchKey(), 0);
+    }
+
+    // a work profile copy is counted on its own
+    private String getLaunchKey() {
+        return info.packageName + "/" + handle.hashCode();
     }
 
     @NonNull

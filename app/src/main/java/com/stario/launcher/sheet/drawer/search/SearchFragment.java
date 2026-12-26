@@ -46,6 +46,16 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.divider.MaterialDividerItemDecoration;
 import com.stario.launcher.R;
+import com.stario.launcher.preferences.Vibrations;
+import android.widget.TextView;
+import android.util.Log;
+import android.net.Uri;
+import android.content.Intent;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+import android.content.ActivityNotFoundException;
+import com.stario.launcher.sheet.drawer.dialog.ApplicationsDialog;
+import com.stario.launcher.ui.common.scrollers.BottomNestedScrollView;
 import com.stario.launcher.preferences.Entry;
 import com.stario.launcher.sheet.drawer.search.recyclers.OnSearchRecyclerVisibilityChangeListener;
 import com.stario.launcher.sheet.drawer.search.recyclers.OnVisibilityChangeListener;
@@ -77,6 +87,7 @@ public class SearchFragment extends Fragment {
     public static final String QUICK_OPEN_APPS = "com.stario.QUICK_OPEN_APPS";
     public static final String SEARCH_ON_DRAWER_OPEN = "com.stario.SEARCH_ON_DRAWER_OPEN";
     public static final int MAX_APP_QUERY_ITEMS = 4;
+    private static final long KEYBOARD_DELAY_MS = 250;
 
     private SearchLayoutTransition searchLayoutTransition;
     private KeyboardHeightProvider heightProvider;
@@ -89,6 +100,7 @@ public class SearchFragment extends Fragment {
     private HomeWatcher homeWatcher;
     private RecyclerView options;
     private RecyclerView apps;
+    private TextView action;
     private RecyclerView web;
     private ViewGroup content;
     private View webContainer;
@@ -173,6 +185,7 @@ public class SearchFragment extends Fragment {
         content.setLayoutTransition(nativeTransitionCast);
 
         apps = root.findViewById(R.id.apps);
+        action = root.findViewById(R.id.action);
 
         GridLayoutManager gridLayoutManager = new GridLayoutManager(activity, MAX_APP_QUERY_ITEMS);
 
@@ -252,6 +265,15 @@ public class SearchFragment extends Fragment {
         });
 
         web.setAdapter(webAdapter);
+
+        ((BottomNestedScrollView) root.findViewById(R.id.scroller)).setOnSwipeDownListener(() -> {
+            Fragment parent = getParentFragment();
+
+            if (isAdded() && parent instanceof ApplicationsDialog) {
+                hideKeyboard();
+                ((ApplicationsDialog) parent).closeSearch();
+            }
+        });
 
         search.setFocusable(true);
         search.setFocusableInTouchMode(true);
@@ -475,6 +497,14 @@ public class SearchFragment extends Fragment {
                 return true;
             }
 
+            // an address goes to the browser unless an app has exactly that name
+            String url = LinkDetector.toUrl(query);
+            if (url != null && !(base.getVisibility() == View.VISIBLE && appAdapter.hasExactMatch())) {
+                openLink(url);
+
+                return true;
+            }
+
             if (base.getVisibility() == View.VISIBLE && appAdapter.submit()) {
                 return true;
             }
@@ -497,10 +527,6 @@ public class SearchFragment extends Fragment {
 
             return autosuggestAdapter.submit(query);
         });
-
-        if (!Utils.isMinimumSDK(Build.VERSION_CODES.TIRAMISU)) {
-            search.addOnKeyUp(KeyEvent.KEYCODE_BACK, this::onBackPressed);
-        }
 
         search.addTextChangedListener(new TextWatcher() {
             private static final int SUGGESTION_PROCESS_INTERVAL = 200;
@@ -537,6 +563,7 @@ public class SearchFragment extends Fragment {
 
                     if (base.getVisibility() == View.VISIBLE) {
                         appAdapter.update(query);
+                        updateAction(query);
 
                         if (typing && searchPreferences.getBoolean(QUICK_OPEN_APPS, true)) {
                             appAdapter.launchFullMatch();
@@ -576,16 +603,21 @@ public class SearchFragment extends Fragment {
 
             startPostponedEnterTransition();
 
-            search.post(new Runnable() {
+            search.postDelayed(new Runnable() {
                 @Override
                 public void run() {
+                    // search was closed while waiting
+                    if (!isAdded()) {
+                        return;
+                    }
+
                     UiUtils.showKeyboard(search);
 
                     if (!UiUtils.isKeyboardVisible(search)) {
                         search.post(this);
                     }
                 }
-            });
+            }, KEYBOARD_DELAY_MS);
         });
 
         return root;
@@ -602,16 +634,40 @@ public class SearchFragment extends Fragment {
     }
 
     /**
-     * @return {@code true} if this instance wants to prevent the back event
+     * Shows the answer to a calculation, or a button for a typed address
      */
-    public boolean onBackPressed() {
-        if (!UiUtils.isKeyboardVisible(getView())) {
-            return false;
+    private void updateAction(String query) {
+        String url = LinkDetector.toUrl(query);
+        String result = url == null ? Calculator.evaluate(query) : null;
+
+        if (url != null) {
+            action.setText(getString(R.string.open_link, url));
+            action.setOnClickListener(view -> openLink(url));
+        } else if (result != null) {
+            action.setText(getString(R.string.calculator_result, result));
+            action.setOnClickListener(view -> {
+                Vibrations.getInstance().vibrate();
+
+                ClipboardManager clipboard = activity.getSystemService(ClipboardManager.class);
+                clipboard.setPrimaryClip(ClipData.newPlainText(null, result));
+            });
         }
 
-        UiUtils.hideKeyboard(search);
+        action.setVisibility(url != null || result != null ? View.VISIBLE : View.GONE);
+    }
 
-        return true;
+    private void openLink(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException exception) {
+            Log.e(TAG, "openLink: no app can open " + url);
+        }
+    }
+
+    public void hideKeyboard() {
+        if (UiUtils.isKeyboardVisible(getView())) {
+            UiUtils.hideKeyboard(search);
+        }
     }
 
     @Override

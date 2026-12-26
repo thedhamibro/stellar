@@ -33,6 +33,7 @@ import com.stario.launcher.apps.ProfileManager;
 import com.stario.launcher.preferences.Entry;
 import com.stario.launcher.preferences.Vibrations;
 import com.stario.launcher.sheet.drawer.RecyclerApplicationAdapter;
+import com.stario.launcher.sheet.drawer.search.Initials;
 import com.stario.launcher.sheet.drawer.search.JaroWinklerDistance;
 import com.stario.launcher.sheet.drawer.search.SearchFragment;
 import com.stario.launcher.sheet.drawer.search.Searchable;
@@ -40,6 +41,8 @@ import com.stario.launcher.themes.ThemedActivity;
 import com.stario.launcher.ui.recyclers.async.InflationType;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 public class AppAdapter extends RecyclerApplicationAdapter
@@ -86,10 +89,11 @@ public class AppAdapter extends RecyclerApplicationAdapter
     public void update(String query) {
         List<LauncherApplication> filteredList = new ArrayList<>();
 
-        int exact = 0;
-        int starting = 0;
-        int containing = 0;
-        int close = 0;
+        List<LauncherApplication> exact = new ArrayList<>();
+        List<LauncherApplication> starting = new ArrayList<>();
+        List<LauncherApplication> initials = new ArrayList<>();
+        List<LauncherApplication> containing = new ArrayList<>();
+        List<LauncherApplication> close = new ArrayList<>();
 
         String filterPattern = query == null ? "" : query.trim().toLowerCase();
 
@@ -110,20 +114,33 @@ public class AppAdapter extends RecyclerApplicationAdapter
                         String lowercaseLabel = application.getLabel().toLowerCase();
 
                         if (lowercaseLabel.trim().equals(filterPattern)) {
-                            filteredList.add(exact++, application);
+                            exact.add(application);
                         } else if (lowercaseLabel.startsWith(filterPattern)) {
-                            filteredList.add(exact + starting++, application);
+                            starting.add(application);
+                        } else if (Initials.matches(application.getLabel(), filterPattern)) {
+                            initials.add(application);
                         } else if (lowercaseLabel.contains(filterPattern)) {
-                            filteredList.add(exact + starting + containing++, application);
+                            containing.add(application);
                         } else if (JaroWinklerDistance.getScore(lowercaseLabel, filterPattern) > 0.87d) {
-                            filteredList.add(exact + starting + containing + close++, application);
+                            close.add(application);
                         }
                     }
                 }
             }
 
+            // how well the name matches comes first, then how often the app is opened
+            SharedPreferences launches = activity.getApplicationContext()
+                    .getSharedPreferences(Entry.APP_LAUNCHES);
+            Comparator<LauncherApplication> mostUsed = Comparator.comparingInt(
+                    (LauncherApplication application) -> application.getLaunchCount(launches)).reversed();
+
+            for (List<LauncherApplication> matches : Arrays.asList(exact, starting, initials, containing, close)) {
+                matches.sort(mostUsed);
+                filteredList.addAll(matches);
+            }
+
             // a full name counts only if no other app name continues from it
-            onlyFullMatch = exact == 1 && starting == 0 ? filteredList.get(0) : null;
+            onlyFullMatch = exact.size() == 1 && starting.isEmpty() ? exact.get(0) : null;
 
             if (filteredList.size() >
                     SearchFragment.MAX_APP_QUERY_ITEMS) {
@@ -163,6 +180,14 @@ public class AppAdapter extends RecyclerApplicationAdapter
         launch(applications.get(0));
 
         return true;
+    }
+
+    /**
+     * @return {@code true} if the top result is named exactly what was typed
+     */
+    public boolean hasExactMatch() {
+        return !applications.isEmpty() &&
+                applications.get(0).getLabel().trim().equalsIgnoreCase(currentQuery);
     }
 
     /**

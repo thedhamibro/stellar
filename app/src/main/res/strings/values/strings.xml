@@ -196,6 +196,13 @@
     <string name="search_on">Search on</string>
     <string name="searching">Searching…</string>
     <string name="search_hidden_apps">Search hidden apps</string>
+    <string name="open_link">Open %1$s</string>
+    <string name="calculator_result">= %1$s</string>
+    <string name="back_up_settings">Back up settings</string>
+    <string name="restore_settings">Restore settings</string>
+    <string name="backup_saved">Settings saved</string>
+    <string name="backup_failed">Could not save the backup</string>
+    <string name="restore_failed">That file is not a valid backup</string>
     <string name="quick_open_apps">Quick open apps</string>
     <string name="search_on_drawer_open">Open search with drawer</string>
     <string name="unauthorized">Kagi servers reported unauthorized access. Is your API key valid?</string>

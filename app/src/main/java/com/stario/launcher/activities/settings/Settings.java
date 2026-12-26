@@ -38,7 +38,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AnimationUtils;
 import android.widget.CompoundButton;
+import android.util.Log;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -65,6 +67,7 @@ import com.stario.launcher.apps.IconPackManager;
 import com.stario.launcher.apps.LauncherApplication;
 import com.stario.launcher.apps.ProfileApplicationManager;
 import com.stario.launcher.apps.ProfileManager;
+import com.stario.launcher.preferences.Backup;
 import com.stario.launcher.preferences.Entry;
 import com.stario.launcher.preferences.Vibrations;
 import com.stario.launcher.sheet.drawer.search.SearchEngine;
@@ -75,6 +78,9 @@ import com.stario.launcher.ui.Measurements;
 import com.stario.launcher.ui.dialogs.DialogBackgroundDimmingController;
 import com.stario.launcher.ui.utils.LayoutSizeObserver;
 import com.stario.launcher.ui.utils.UiUtils;
+
+import java.io.InputStream;
+import java.io.OutputStream;
 
 public class Settings extends ThemedActivity {
 
@@ -104,6 +110,8 @@ public class Settings extends ThemedActivity {
 
     // Misc
     private ActivityResultLauncher<Intent> homeRoleLauncher;
+    private ActivityResultLauncher<String> backupLauncher;
+    private ActivityResultLauncher<String[]> restoreLauncher;
     private BroadcastReceiver batterySaverReceiver;
 
     public Settings() {
@@ -175,6 +183,46 @@ public class Settings extends ThemedActivity {
                         finishAfterTransition();
                     }
                 });
+
+        backupLauncher = registerForActivityResult(
+                new ActivityResultContracts.CreateDocument("application/json"),
+                this::saveBackup);
+        restoreLauncher = registerForActivityResult(
+                new ActivityResultContracts.OpenDocument(),
+                this::restoreBackup);
+    }
+
+    private void saveBackup(@Nullable Uri uri) {
+        if (uri == null) {
+            return;
+        }
+
+        // "wt" truncates, so overwriting a longer file leaves no tail
+        try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
+            Backup.export(getApplicationContext(), output);
+
+            Toast.makeText(this, R.string.backup_saved, Toast.LENGTH_SHORT).show();
+        } catch (Exception exception) {
+            Log.e("Settings", "saveBackup", exception);
+            Toast.makeText(this, R.string.backup_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void restoreBackup(@Nullable Uri uri) {
+        if (uri == null) {
+            return;
+        }
+
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            Backup.restore(getApplicationContext(), input);
+        } catch (Exception exception) {
+            Log.e("Settings", "restoreBackup", exception);
+            Toast.makeText(this, R.string.restore_failed, Toast.LENGTH_LONG).show();
+
+            return;
+        }
+
+        restart();
     }
 
     private void initViews() {
@@ -462,6 +510,10 @@ public class Settings extends ThemedActivity {
                                 .putBoolean(Vibrations.PREFERENCE_ENTRY, checked)
                                 .apply());
 
+        findViewById(R.id.backup).setOnClickListener(view ->
+                backupLauncher.launch("launcher-backup.json"));
+        findViewById(R.id.restore).setOnClickListener(view ->
+                restoreLauncher.launch(new String[]{"application/json", "application/octet-stream"}));
         findViewById(R.id.restart).setOnClickListener(view -> restart());
         findViewById(R.id.def_launcher).setOnClickListener(view -> requestDefaultLauncherRole());
     }
