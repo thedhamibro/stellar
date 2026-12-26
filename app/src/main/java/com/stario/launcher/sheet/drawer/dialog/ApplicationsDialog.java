@@ -284,7 +284,7 @@ public class ApplicationsDialog extends SheetDialogFragment {
         if (enabled && isAdded() && !getChildFragmentManager().isStateSaved()) {
             showSearch(false);
             // the view is created after this, the commit is asynchronous
-            searchFragment.setOpenedBySwipe(true);
+            searchFragment.setShowWithKeyboard(true);
 
             // keep following the finger, the swipe may still be in progress
             SheetBehavior<?> behavior = getBehavior();
@@ -331,7 +331,7 @@ public class ApplicationsDialog extends SheetDialogFragment {
             }
         }
 
-        searchFragment.setOpenedBySwipe(false);
+        searchFragment.setShowWithKeyboard(false);
 
         long enterDuration = animate ? Animation.MEDIUM.getDuration() : 0;
         Transition enterTransition = new FragmentTransition(true)
@@ -489,6 +489,8 @@ public class ApplicationsDialog extends SheetDialogFragment {
                 expand();
 
                 showSearch(false);
+                // same as the swipe: keyboard at once, bar appears with it
+                searchFragment.setShowWithKeyboard(true);
             }
         };
         popStackReceiver = new BroadcastReceiver() {

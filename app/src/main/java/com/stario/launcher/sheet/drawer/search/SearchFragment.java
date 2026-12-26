@@ -91,7 +91,7 @@ public class SearchFragment extends Fragment {
     private static final long KEYBOARD_DELAY_MS = 250;
     private static final long KEYBOARD_WAIT_MS = 16;
     private static final long BAR_TIMEOUT_MS = 500;
-    private boolean openedBySwipe;
+    private boolean showWithKeyboard;
 
     private SearchLayoutTransition searchLayoutTransition;
     private KeyboardHeightProvider heightProvider;
@@ -617,7 +617,7 @@ public class SearchFragment extends Fragment {
                         return;
                     }
 
-                    // no keyboard until the swipe is released upwards, it may be dropped
+                    // no keyboard until the drawer is opening, a swipe may be dropped
                     Fragment parent = getParentFragment();
                     if (parent instanceof ApplicationsDialog &&
                             !((ApplicationsDialog) parent).isOpening()) {
@@ -644,11 +644,11 @@ public class SearchFragment extends Fragment {
                         search.post(this);
                     }
                 }
-            }, openedBySwipe ? 0 : KEYBOARD_DELAY_MS);
+            }, showWithKeyboard ? 0 : KEYBOARD_DELAY_MS);
         });
 
         // shown together with the keyboard, so it is never seen waiting at the bottom
-        if (openedBySwipe) {
+        if (showWithKeyboard) {
             search.setAlpha(0);
         }
 
@@ -696,8 +696,8 @@ public class SearchFragment extends Fragment {
         }
     }
 
-    public void setOpenedBySwipe(boolean openedBySwipe) {
-        this.openedBySwipe = openedBySwipe;
+    public void setShowWithKeyboard(boolean showWithKeyboard) {
+        this.showWithKeyboard = showWithKeyboard;
     }
 
     public void hideKeyboard() {
