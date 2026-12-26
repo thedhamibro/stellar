@@ -24,6 +24,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -88,7 +89,9 @@ public class SearchFragment extends Fragment {
     public static final String SEARCH_ON_DRAWER_OPEN = "com.stario.SEARCH_ON_DRAWER_OPEN";
     public static final int MAX_APP_QUERY_ITEMS = 4;
     private static final long KEYBOARD_DELAY_MS = 250;
-    private static final long KEYBOARD_WAIT_MS = 100;
+    private static final long KEYBOARD_WAIT_MS = 16;
+    private static final long BAR_TIMEOUT_MS = 500;
+    private boolean openedBySwipe;
 
     private SearchLayoutTransition searchLayoutTransition;
     private KeyboardHeightProvider heightProvider;
@@ -605,6 +608,8 @@ public class SearchFragment extends Fragment {
             startPostponedEnterTransition();
 
             search.postDelayed(new Runnable() {
+                private long committedAt;
+
                 @Override
                 public void run() {
                     // search was closed while waiting
@@ -612,23 +617,40 @@ public class SearchFragment extends Fragment {
                         return;
                     }
 
-                    // no keyboard until the drawer lands, the swipe may be dropped
+                    // no keyboard until the swipe is released upwards, it may be dropped
                     Fragment parent = getParentFragment();
                     if (parent instanceof ApplicationsDialog &&
-                            !((ApplicationsDialog) parent).isExpanded()) {
+                            !((ApplicationsDialog) parent).isOpening()) {
+                        committedAt = 0;
                         search.postDelayed(this, KEYBOARD_WAIT_MS);
 
                         return;
                     }
 
+                    if (committedAt == 0) {
+                        committedAt = SystemClock.uptimeMillis();
+                    }
+
                     UiUtils.showKeyboard(search);
 
-                    if (!UiUtils.isKeyboardVisible(search)) {
+                    boolean visible = UiUtils.isKeyboardVisible(search);
+
+                    // the timeout covers a keyboard that never comes, like a hardware one
+                    if (visible || SystemClock.uptimeMillis() - committedAt > BAR_TIMEOUT_MS) {
+                        search.setAlpha(1);
+                    }
+
+                    if (!visible) {
                         search.post(this);
                     }
                 }
-            }, KEYBOARD_DELAY_MS);
+            }, openedBySwipe ? 0 : KEYBOARD_DELAY_MS);
         });
+
+        // shown together with the keyboard, so it is never seen waiting at the bottom
+        if (openedBySwipe) {
+            search.setAlpha(0);
+        }
 
         return root;
     }
@@ -672,6 +694,10 @@ public class SearchFragment extends Fragment {
         } catch (ActivityNotFoundException exception) {
             Log.e(TAG, "openLink: no app can open " + url);
         }
+    }
+
+    public void setOpenedBySwipe(boolean openedBySwipe) {
+        this.openedBySwipe = openedBySwipe;
     }
 
     public void hideKeyboard() {

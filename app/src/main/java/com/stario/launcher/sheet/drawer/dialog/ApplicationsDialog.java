@@ -72,6 +72,7 @@ public class ApplicationsDialog extends SheetDialogFragment {
     private SearchFragment searchFragment;
     // once per opening, so closing search leaves the drawer usable
     private boolean searchOpened;
+    private boolean settlingOpen;
     private ThemedActivity activity;
     private ResumeListener listener;
     private FadingEdgeLayout fader;
@@ -170,6 +171,11 @@ public class ApplicationsDialog extends SheetDialogFragment {
                     }
 
                     @Override
+                    public void onSettleToState(@NonNull View sheet, int stateToSettle) {
+                        settlingOpen = stateToSettle == SheetBehavior.STATE_EXPANDED;
+                    }
+
+                    @Override
                     public void onStateChanged(@NonNull View sheet, int newState) {
                         if (newState == SheetBehavior.STATE_COLLAPSED) {
                             searchOpened = false;
@@ -247,12 +253,13 @@ public class ApplicationsDialog extends SheetDialogFragment {
     }
 
     /**
-     * @return {@code false} while the drawer is still being swiped up
+     * @return {@code true} once the drawer is open, or released and on its way there
      */
-    public boolean isExpanded() {
+    public boolean isOpening() {
         SheetBehavior<?> behavior = getBehavior();
 
-        return behavior != null && behavior.getState() == SheetBehavior.STATE_EXPANDED;
+        return behavior != null && (behavior.getState() == SheetBehavior.STATE_EXPANDED ||
+                (behavior.getState() == SheetBehavior.STATE_SETTLING && settlingOpen));
     }
 
     public void closeSearch() {
@@ -276,6 +283,8 @@ public class ApplicationsDialog extends SheetDialogFragment {
 
         if (enabled && isAdded() && !getChildFragmentManager().isStateSaved()) {
             showSearch(false);
+            // the view is created after this, the commit is asynchronous
+            searchFragment.setOpenedBySwipe(true);
 
             // keep following the finger, the swipe may still be in progress
             SheetBehavior<?> behavior = getBehavior();
@@ -321,6 +330,8 @@ public class ApplicationsDialog extends SheetDialogFragment {
                 return;
             }
         }
+
+        searchFragment.setOpenedBySwipe(false);
 
         long enterDuration = animate ? Animation.MEDIUM.getDuration() : 0;
         Transition enterTransition = new FragmentTransition(true)
