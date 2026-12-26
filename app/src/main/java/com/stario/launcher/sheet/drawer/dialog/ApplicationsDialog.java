@@ -247,7 +247,10 @@ public class ApplicationsDialog extends SheetDialogFragment {
 
         search.setFocusable(false);
         search.setFocusableInTouchMode(false);
-        search.setOnClickListener(view -> showSearch(true));
+        search.setOnClickListener(view -> {
+            showSearch(true);
+            searchFragment.setShowWithKeyboard(true);
+        });
 
         return root;
     }
