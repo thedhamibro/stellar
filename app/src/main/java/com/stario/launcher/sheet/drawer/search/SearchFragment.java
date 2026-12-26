@@ -88,6 +88,7 @@ public class SearchFragment extends Fragment {
     public static final String SEARCH_ON_DRAWER_OPEN = "com.stario.SEARCH_ON_DRAWER_OPEN";
     public static final int MAX_APP_QUERY_ITEMS = 4;
     private static final long KEYBOARD_DELAY_MS = 250;
+    private static final long KEYBOARD_WAIT_MS = 100;
 
     private SearchLayoutTransition searchLayoutTransition;
     private KeyboardHeightProvider heightProvider;
@@ -608,6 +609,15 @@ public class SearchFragment extends Fragment {
                 public void run() {
                     // search was closed while waiting
                     if (!isAdded()) {
+                        return;
+                    }
+
+                    // no keyboard until the drawer lands, the swipe may be dropped
+                    Fragment parent = getParentFragment();
+                    if (parent instanceof ApplicationsDialog &&
+                            !((ApplicationsDialog) parent).isExpanded()) {
+                        search.postDelayed(this, KEYBOARD_WAIT_MS);
+
                         return;
                     }
 

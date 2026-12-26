@@ -246,6 +246,15 @@ public class ApplicationsDialog extends SheetDialogFragment {
         return root;
     }
 
+    /**
+     * @return {@code false} while the drawer is still being swiped up
+     */
+    public boolean isExpanded() {
+        SheetBehavior<?> behavior = getBehavior();
+
+        return behavior != null && behavior.getState() == SheetBehavior.STATE_EXPANDED;
+    }
+
     public void closeSearch() {
         if (getChildFragmentManager().isStateSaved()) {
             return;
