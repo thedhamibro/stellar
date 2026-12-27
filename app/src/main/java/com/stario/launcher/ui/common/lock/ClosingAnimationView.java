@@ -31,7 +31,7 @@ import android.view.Window;
 import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
+import androidx.interpolator.view.animation.FastOutLinearInInterpolator;
 
 import com.stario.launcher.ui.utils.animation.Animation;
 
@@ -128,7 +128,7 @@ public class ClosingAnimationView extends ConstraintLayout {
 
         animator = ValueAnimator.ofFloat(1f, 0f);
         animator.setDuration(Animation.LONG.getDuration());
-        animator.setInterpolator(new FastOutSlowInInterpolator());
+        animator.setInterpolator(new FastOutLinearInInterpolator());
 
         animator.addUpdateListener(animation -> {
             invalidate();
