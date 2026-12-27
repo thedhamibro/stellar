@@ -32,7 +32,6 @@ import com.stario.launcher.apps.FolderSizes;
  */
 public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
     private final SizeLookup sizeLookup;
-    private final int columns;
 
     private GridPacker packer;
     private int pendingPosition;
@@ -40,6 +39,7 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
     private int scrollOffset;
     private int gridStart;
     private int cellSize;
+    private int columns;
 
     public FolderGridLayoutManager(int columns, @NonNull SizeLookup sizeLookup) {
         this.columns = Math.max(1, columns);
@@ -134,6 +134,18 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
         return columns;
     }
 
+    void setColumnCount(int columns) {
+        columns = Math.max(1, columns);
+
+        if (this.columns != columns) {
+            this.columns = columns;
+            // the old places mean nothing until the next layout
+            this.packer = new GridPacker(columns);
+
+            requestLayout();
+        }
+    }
+
     int getCellSize() {
         return cellSize;
     }
@@ -148,7 +160,7 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
         int column = Math.round((float) (tile.getLeft() - gridStart) / cellSize);
 
         return new GridResize(fromLeft, width, height,
-                fromLeft ? column + width : columns - column,
+                Math.min(fromLeft ? column + width : columns - column, FolderSizes.MAX_SIZE),
                 FolderSizes.MAX_SIZE, cellSize);
     }
 

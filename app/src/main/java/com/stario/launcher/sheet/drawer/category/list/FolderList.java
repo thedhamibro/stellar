@@ -18,6 +18,7 @@
 package com.stario.launcher.sheet.drawer.category.list;
 
 import android.annotation.SuppressLint;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -27,12 +28,13 @@ import androidx.annotation.NonNull;
 
 import com.stario.launcher.R;
 import com.stario.launcher.apps.CategoryManager;
+import com.stario.launcher.apps.FolderSizes;
 import com.stario.launcher.sheet.drawer.DrawerPage;
 
 public class FolderList extends DrawerPage {
-    private static final int COLUMNS = 4;
-
     private FolderEditController editController;
+    private FolderGridLayoutManager manager;
+    private FolderListAdapter adapter;
 
     @NonNull
     @SuppressLint("ClickableViewAccessibility")
@@ -42,8 +44,10 @@ public class FolderList extends DrawerPage {
 
         View rootView = super.onCreateView(inflater, container, savedInstanceState);
 
-        FolderListAdapter adapter = new FolderListAdapter(activity, this);
-        FolderGridLayoutManager manager = new FolderGridLayoutManager(COLUMNS, adapter::getSize);
+        int columns = getColumns(getResources().getConfiguration());
+
+        adapter = new FolderListAdapter(activity, this, columns);
+        manager = new FolderGridLayoutManager(columns, adapter::getSize);
 
         drawer.setLayoutManager(manager);
         drawer.setItemAnimator(null);
@@ -67,10 +71,44 @@ public class FolderList extends DrawerPage {
         return editController != null && editController.onBackPressed();
     }
 
+    // four columns across the long side of the screen would be huge
+    private int getColumns(@NonNull Configuration configuration) {
+        int columns = FolderSizes.getColumns(activity.getApplicationContext());
+
+        return configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                ? columns * 2 : columns;
+    }
+
+    private void updateColumns(@NonNull Configuration configuration) {
+        // the view might not exist
+        if (editController == null) {
+            return;
+        }
+
+        int columns = getColumns(configuration);
+
+        if (columns != manager.getColumnCount()) {
+            editController.cancelResize();
+
+            adapter.setColumns(columns);
+            manager.setColumnCount(columns);
+        }
+    }
+
+    // the activity is not recreated when rotating
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+
+        updateColumns(newConfig);
+    }
+
     // back from an app or from the settings
     @Override
     public void onResume() {
         super.onResume();
+
+        updateColumns(getResources().getConfiguration());
 
         CategoryManager.getInstance().refreshOrder();
     }
@@ -101,6 +139,8 @@ public class FolderList extends DrawerPage {
     public void onDestroyView() {
         editController.stop();
         editController = null;
+        manager = null;
+        adapter = null;
 
         super.onDestroyView();
     }

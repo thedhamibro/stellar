@@ -37,6 +37,12 @@ public final class FolderSizes {
      */
     public static final int MAX_SIZE = 9;
 
+    public static final int MIN_COLUMNS = 3;
+    public static final int MAX_COLUMNS = 6;
+
+    private static final String FOLDER_COLUMNS = "com.stario.FOLDER_COLUMNS";
+    private static final int DEFAULT_COLUMNS = 4;
+
     private static final Pattern FORMAT = Pattern.compile("([1-9])x([1-9])");
     private static final Size DEFAULT = new Size(1, 1);
     private static final Size DEFAULT_MOST_USED = new Size(4, 2);
@@ -45,6 +51,23 @@ public final class FolderSizes {
 
     public FolderSizes(@NonNull Stario stario) {
         this.preferences = stario.getSharedPreferences(Entry.CATEGORY_SIZES);
+    }
+
+    /**
+     * @return Number of columns the folder grid has in portrait
+     */
+    public static int getColumns(@NonNull Stario stario) {
+        int columns = stario.getSharedPreferences(Entry.DRAWER)
+                .getInt(FOLDER_COLUMNS, DEFAULT_COLUMNS);
+
+        return Math.max(MIN_COLUMNS, Math.min(columns, MAX_COLUMNS));
+    }
+
+    public static void setColumns(@NonNull Stario stario, int columns) {
+        stario.getSharedPreferences(Entry.DRAWER)
+                .edit()
+                .putInt(FOLDER_COLUMNS, columns)
+                .apply();
     }
 
     /**

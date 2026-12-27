@@ -63,9 +63,11 @@ import com.stario.launcher.activities.settings.dialogs.icons.IconsDialog;
 import com.stario.launcher.activities.settings.dialogs.license.LicensesDialog;
 import com.stario.launcher.activities.settings.dialogs.search.engine.SearchEngineDialog;
 import com.stario.launcher.activities.settings.dialogs.search.results.SearchResultsDialog;
+import com.stario.launcher.activities.settings.dialogs.sort.FolderColumnsDialog;
 import com.stario.launcher.activities.settings.dialogs.sort.SortModeDialog;
 import com.stario.launcher.activities.settings.dialogs.theme.ThemeDialog;
 import com.stario.launcher.apps.CategoryTransfer;
+import com.stario.launcher.apps.FolderSizes;
 import com.stario.launcher.apps.IconPackManager;
 import com.stario.launcher.apps.LauncherApplication;
 import com.stario.launcher.apps.ProfileApplicationManager;
@@ -405,6 +407,30 @@ public class Settings extends ThemedActivity {
             }
         });
 
+        // Folder columns
+        updateFolderColumns();
+        findViewById(R.id.folder_columns).setOnClickListener(new View.OnClickListener() {
+            private FolderColumnsDialog dialog;
+            private boolean showing = false;
+
+            @Override
+            public void onClick(View view) {
+                if (dialog == null) {
+                    dialog = new FolderColumnsDialog(Settings.this);
+
+                    dialog.setOnDismissListener(dialog -> {
+                        updateFolderColumns();
+                        showing = false;
+                    });
+                }
+
+                if (!showing) {
+                    dialog.show();
+                    showing = true;
+                }
+            }
+        });
+
         // Icons
         updateIconPackName();
         findViewById(R.id.icons).setOnClickListener(new View.OnClickListener() {
@@ -680,6 +706,11 @@ public class Settings extends ThemedActivity {
     private void updateSortModeName() {
         ((TextView) findViewById(R.id.folder_sort_name))
                 .setText(SortMode.getSaved(getApplicationContext()).label);
+    }
+
+    private void updateFolderColumns() {
+        ((TextView) findViewById(R.id.folder_columns_count))
+                .setText(String.valueOf(FolderSizes.getColumns(getApplicationContext())));
     }
 
     private void updateIconPackName() {

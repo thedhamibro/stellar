@@ -67,12 +67,14 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
     private RecyclerView recyclerView;
     private boolean showMostUsed;
     private Category selected;
+    private int columns;
 
-    public FolderListAdapter(ThemedActivity activity, FolderList folderList) {
+    public FolderListAdapter(ThemedActivity activity, FolderList folderList, int columns) {
         super(activity);
 
         this.activity = activity;
         this.folderList = folderList;
+        this.columns = columns;
 
         this.categoryManager = CategoryManager.getInstance();
         this.sizes = new FolderSizes(activity.getApplicationContext());
@@ -150,7 +152,29 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
     @NonNull
     FolderSizes.Size getSize(int position) {
-        return sizes.get(getCategory(position));
+        return getShownSize(getCategory(position));
+    }
+
+    // Only narrowed here, so the saved size is back once there are enough columns again.
+    @NonNull
+    private FolderSizes.Size getShownSize(@NonNull Category category) {
+        FolderSizes.Size size = sizes.get(category);
+
+        return size.width <= columns ? size : new FolderSizes.Size(columns, size.height);
+    }
+
+    /**
+     * Updates the tiles for another number of columns. They have to be laid out again afterwards.
+     */
+    void setColumns(int columns) {
+        this.columns = columns;
+
+        if (recyclerView != null) {
+            for (int index = 0; index < recyclerView.getChildCount(); index++) {
+                ((ViewHolder) recyclerView.getChildViewHolder(recyclerView.getChildAt(index)))
+                        .updateSize();
+            }
+        }
     }
 
     private int getPosition(Category category) {
@@ -237,7 +261,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
      */
     @Nullable
     FolderSizes.Size getSelectedSize() {
-        return selected != null ? sizes.get(selected) : null;
+        return selected != null ? getShownSize(selected) : null;
     }
 
     /**
@@ -253,8 +277,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         }
 
         sizes.set(selected, size);
-        holder.adapter.setSize(size);
-        holder.updateSizeButton();
+        holder.updateSize();
 
         return holder.getBindingAdapterPosition();
     }
@@ -385,8 +408,19 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         public void updateCategory(Category category) {
             folder = category;
 
-            adapter.setSize(sizes.get(category));
+            adapter.setSize(getShownSize(category));
             adapter.setCategory(category);
+
+            updateSizeButton();
+        }
+
+        private void updateSize() {
+            // not inflated or not bound yet
+            if (folder == null) {
+                return;
+            }
+
+            adapter.setSize(getShownSize(folder));
 
             updateSizeButton();
         }
@@ -398,7 +432,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
             }
 
             if (folder.equals(selected)) {
-                FolderSizes.Size current = sizes.get(folder);
+                FolderSizes.Size current = getShownSize(folder);
 
                 size.setText(activity.getString(R.string.folder_size,
                         current.width, current.height));
