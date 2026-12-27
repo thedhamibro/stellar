@@ -61,11 +61,21 @@ public final class FolderSizes {
         return category.isVirtual() ? DEFAULT_MOST_USED : DEFAULT;
     }
 
+    public void set(@NonNull Category category, @NonNull Size size) {
+        preferences.edit()
+                .putString(category.identifier.toString(), size.width + "x" + size.height)
+                .apply();
+    }
+
     public static final class Size {
         public final int width;
         public final int height;
 
-        private Size(int width, int height) {
+        /**
+         * @param width  Width in grid cells, from 1 to 9
+         * @param height Height in grid cells, from 1 to 9
+         */
+        public Size(int width, int height) {
             this.width = width;
             this.height = height;
         }
