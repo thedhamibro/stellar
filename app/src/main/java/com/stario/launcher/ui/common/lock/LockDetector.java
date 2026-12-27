@@ -24,12 +24,15 @@ import android.content.SharedPreferences;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.Log;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewParent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
+
+import androidx.annotation.NonNull;
 
 import com.stario.launcher.BuildConfig;
 import com.stario.launcher.activities.launcher.Launcher;
@@ -66,46 +69,68 @@ public class LockDetector extends DynamicGridLayout {
         });
     }
 
-    class DoubleTapDetector {
-        private static final long NOT_REGISTERED = -1;
-
+    class DoubleTapDetector extends GestureDetector.SimpleOnGestureListener {
         private final SharedPreferences preferences;
+        private final GestureDetector detector;
         private final Activity activity;
+        private final int touchSlop;
 
-        private long lastEventTime;
+        private float downX;
+        private float downY;
+        private boolean tracking;
 
         private DoubleTapDetector(Launcher activity) {
             this.activity = activity;
             this.preferences = activity.getApplicationContext().getSettings();
-            this.lastEventTime = NOT_REGISTERED;
+            this.detector = new GestureDetector(activity, this);
+            this.touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
         }
 
         public void onTouchEvent(MotionEvent event) {
-            if (event.getAction() != MotionEvent.ACTION_DOWN) {
+            int action = event.getActionMasked();
+
+            if (action == MotionEvent.ACTION_DOWN) {
+                tracking = true;
+            }
+
+            // swipes that start on an icon reach us without their down event
+            if (!tracking) {
                 return;
             }
 
-            long currentTime = System.currentTimeMillis();
+            if (action == MotionEvent.ACTION_UP ||
+                    action == MotionEvent.ACTION_CANCEL) {
+                tracking = false;
+            }
 
-            if (lastEventTime > 0 &&
-                    currentTime - lastEventTime < ViewConfiguration.getDoubleTapTimeout()) {
-                if (isAccessibilitySettingsOn(activity) &&
-                        preferences.getBoolean(PREFERENCE_ENTRY, false)) {
+            detector.onTouchEvent(event);
+        }
 
-                    if (!preferences.getBoolean(LEGACY_ANIMATION, false)) {
-                        getClosingAnimationView()
-                                .closeTo(event.getRawX(), event.getRawY(),
-                                        () -> sleep(activity));
-                    } else {
-                        sleep(activity);
-                    }
+        @Override
+        public boolean onDoubleTapEvent(@NonNull MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                downX = event.getX();
+                downY = event.getY();
+            } else if (event.getActionMasked() == MotionEvent.ACTION_UP &&
+                    Math.hypot(event.getX() - downX, event.getY() - downY) < touchSlop &&
+                    event.getEventTime() - event.getDownTime() < ViewConfiguration.getLongPressTimeout()) {
+                lock(event.getRawX(), event.getRawY());
+            }
+
+            return true;
+        }
+
+        private void lock(float x, float y) {
+            if (isAccessibilitySettingsOn(activity) &&
+                    preferences.getBoolean(PREFERENCE_ENTRY, false)) {
+
+                if (!preferences.getBoolean(LEGACY_ANIMATION, false)) {
+                    getClosingAnimationView()
+                            .closeTo(x, y, () -> sleep(activity));
+                } else {
+                    sleep(activity);
                 }
-
-                lastEventTime = NOT_REGISTERED;
-                return;
             }
-
-            lastEventTime = currentTime;
         }
 
         private ClosingAnimationView getClosingAnimationView() {
