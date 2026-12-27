@@ -17,6 +17,7 @@
 
 package com.stario.launcher.ui.common.lock;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -40,7 +41,6 @@ public class LockDetector extends DynamicGridLayout {
     public static final String LEGACY_ANIMATION = "com.stario.LockDetector.LEGACY_LOCK_ANIMATION";
 
     private final DoubleTapDetector detector;
-    private boolean shouldIntercept;
 
     public LockDetector(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -50,32 +50,20 @@ public class LockDetector extends DynamicGridLayout {
         }
 
         detector = new DoubleTapDetector(((Launcher) context));
-        shouldIntercept = false;
         setHapticFeedbackEnabled(false);
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     @Override
-    public boolean onInterceptTouchEvent(MotionEvent event) {
-        shouldIntercept = false;
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
 
-        if (detector != null && detector.onTouchEvent(event)) {
-            shouldIntercept = true;
-            requestDisallowInterceptTouchEvent(true);
+        // the parent only gets touches that no icon or widget took, so this is empty space
+        ((View) getParent()).setOnTouchListener((view, event) -> {
+            detector.onTouchEvent(event);
 
-            // the parent won't see this finger lift, so stop its long press here
-            if (getParent() instanceof View) {
-                ((View) getParent()).cancelLongPress();
-            }
-
-            return true;
-        }
-
-        return super.onInterceptTouchEvent(event);
-    }
-
-    @Override
-    public boolean onTouchEvent(MotionEvent event) {
-        return shouldIntercept || super.onTouchEvent(event);
+            return false;
+        });
     }
 
     class DoubleTapDetector {
@@ -92,9 +80,9 @@ public class LockDetector extends DynamicGridLayout {
             this.lastEventTime = NOT_REGISTERED;
         }
 
-        public boolean onTouchEvent(MotionEvent event) {
+        public void onTouchEvent(MotionEvent event) {
             if (event.getAction() != MotionEvent.ACTION_DOWN) {
-                return false;
+                return;
             }
 
             long currentTime = System.currentTimeMillis();
@@ -111,17 +99,13 @@ public class LockDetector extends DynamicGridLayout {
                     } else {
                         sleep(activity);
                     }
-
-                    lastEventTime = NOT_REGISTERED;
-                    return true;
                 }
 
                 lastEventTime = NOT_REGISTERED;
-                return false;
+                return;
             }
 
             lastEventTime = currentTime;
-            return false;
         }
 
         private ClosingAnimationView getClosingAnimationView() {
