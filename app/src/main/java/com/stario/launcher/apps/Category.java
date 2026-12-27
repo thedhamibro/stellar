@@ -150,7 +150,8 @@ public class Category {
             applications.addAll(updated);
         }
 
-        for (CategoryItemListener listener : listeners) {
+        // an open folder closes and removes its listener if nothing is left
+        for (CategoryItemListener listener : new ArrayList<>(listeners)) {
             listener.onRearranged();
         }
     }
@@ -175,6 +176,13 @@ public class Category {
                 return;
             }
         }
+    }
+
+    /**
+     * @return {@code true} if this only shows apps that belong to other categories
+     */
+    public boolean isVirtual() {
+        return false;
     }
 
     /**

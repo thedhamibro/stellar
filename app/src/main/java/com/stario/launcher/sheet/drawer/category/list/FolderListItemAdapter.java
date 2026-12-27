@@ -143,6 +143,14 @@ public class FolderListItemAdapter extends RecyclerApplicationAdapter {
         return category != null ? category.get(index) : LauncherApplication.FALLBACK_APP;
     }
 
+    // the same app is also in its own folder, and shared elements are matched by name
+    @Override
+    protected String getTransitionName(@NonNull LauncherApplication application) {
+        String name = super.getTransitionName(application);
+
+        return category.isVirtual() ? name + category.identifier : name;
+    }
+
     @Override
     protected boolean allowApplicationStateEditing() {
         return false;

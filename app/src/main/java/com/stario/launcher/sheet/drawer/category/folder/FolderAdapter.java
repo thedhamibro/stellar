@@ -107,6 +107,13 @@ class FolderAdapter extends RecyclerApplicationAdapter {
             @Override
             public void onRearranged() {
                 if (recyclerView != null) {
+                    if (category != null && category.getSize() == 0) {
+                        LocalBroadcastManager.getInstance(activity)
+                                .sendBroadcastSync(new Intent(Categories.FOLDER_STACK_ID));
+
+                        return;
+                    }
+
                     recyclerView.post(() -> notifyDataSetChanged());
                 }
             }
@@ -160,6 +167,14 @@ class FolderAdapter extends RecyclerApplicationAdapter {
     @Override
     protected LauncherApplication getApplication(int index) {
         return category.get(index);
+    }
+
+    // has to match the name in the folder list
+    @Override
+    protected String getTransitionName(@NonNull LauncherApplication application) {
+        String name = super.getTransitionName(application);
+
+        return category.isVirtual() ? name + category.identifier : name;
     }
 
     @Override

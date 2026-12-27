@@ -60,6 +60,7 @@ import com.stario.launcher.utils.Utils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 public abstract class RecyclerApplicationAdapter
@@ -397,8 +398,7 @@ public abstract class RecyclerApplicationAdapter
             }
 
             viewHolder.icon.setApplication(application);
-            viewHolder.icon.setTransitionName(application.getInfo().packageName
-                    + application.getProfile());
+            viewHolder.icon.setTransitionName(getTransitionName(application));
         }
 
         viewHolder.icon.setTag(R.id.stagger_order_tag, index);
@@ -431,8 +431,13 @@ public abstract class RecyclerApplicationAdapter
     public long getItemId(int position) {
         LauncherApplication application = getApplication(position);
 
-        return application != null ? application.getInfo()
-                .packageName.hashCode() : 0;
+        // an app and its work profile copy can be in the same list
+        return application != null ? Objects.hash(application.getInfo().packageName,
+                application.getProfile()) : 0;
+    }
+
+    protected String getTransitionName(@NonNull LauncherApplication application) {
+        return application.getInfo().packageName + application.getProfile();
     }
 
     protected int getLabelLineCount() {

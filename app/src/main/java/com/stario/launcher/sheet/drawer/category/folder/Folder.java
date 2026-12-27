@@ -217,8 +217,11 @@ public class Folder extends ListDrawerPage {
 
                 title.setText(CategoryManager.getInstance()
                         .getCategoryName(identifier));
-                title.setOnClickListener(v ->
-                        new RenameCategoryDialog(activity, identifier).show());
+
+                if (category == null || !category.isVirtual()) {
+                    title.setOnClickListener(v ->
+                            new RenameCategoryDialog(activity, identifier).show());
+                }
 
                 startPostponedEnterTransition();
             });
