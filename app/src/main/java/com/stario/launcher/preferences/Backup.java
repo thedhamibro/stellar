@@ -33,9 +33,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -49,31 +51,18 @@ public class Backup {
 
     public static void export(Context context, OutputStream output) throws IOException, JSONException {
         JSONObject stores = new JSONObject();
-        String[] files = new File(context.getApplicationInfo().dataDir, "shared_prefs").list();
 
-        if (files != null) {
-            for (String file : files) {
-                if (!file.endsWith(SUFFIX)) {
-                    continue;
+        for (String name : getStoreNames(context)) {
+            JSONObject store = new JSONObject();
+            Map<String, ?> values = context.getSharedPreferences(name, Context.MODE_PRIVATE).getAll();
+
+            for (Map.Entry<String, ?> value : values.entrySet()) {
+                if (!isSecret(value.getKey())) {
+                    store.put(value.getKey(), encode(value.getValue()));
                 }
-
-                String name = file.substring(0, file.length() - SUFFIX.length());
-
-                if (!isBackedUp(name)) {
-                    continue;
-                }
-
-                JSONObject store = new JSONObject();
-                Map<String, ?> values = context.getSharedPreferences(name, Context.MODE_PRIVATE).getAll();
-
-                for (Map.Entry<String, ?> value : values.entrySet()) {
-                    if (!isSecret(value.getKey())) {
-                        store.put(value.getKey(), encode(value.getValue()));
-                    }
-                }
-
-                stores.put(name, store);
             }
+
+            stores.put(name, store);
         }
 
         JSONObject backup = new JSONObject();
@@ -84,7 +73,7 @@ public class Backup {
     }
 
     /**
-     * Replaces the stores found in the file. Nothing is changed if the file is invalid.
+     * Replaces all settings with the ones in the file. Nothing is changed if the file is invalid.
      */
     public static void restore(Context context, InputStream input) throws IOException, JSONException {
         BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
@@ -120,6 +109,11 @@ public class Backup {
 
         if (decoded.isEmpty()) {
             throw new JSONException("Nothing to restore");
+        }
+
+        // stores that did not exist yet when the backup was made go back to the defaults
+        for (String name : getStoreNames(context)) {
+            decoded.putIfAbsent(name, new LinkedHashMap<>());
         }
 
         for (Map.Entry<String, Map<String, Object>> store : decoded.entrySet()) {
@@ -158,6 +152,25 @@ public class Backup {
 
         // the launcher restarts right after, so write now
         editor.commit();
+    }
+
+    private static List<String> getStoreNames(Context context) {
+        List<String> names = new ArrayList<>();
+        String[] files = new File(context.getApplicationInfo().dataDir, "shared_prefs").list();
+
+        if (files != null) {
+            for (String file : files) {
+                if (file.endsWith(SUFFIX)) {
+                    String name = file.substring(0, file.length() - SUFFIX.length());
+
+                    if (isBackedUp(name)) {
+                        names.add(name);
+                    }
+                }
+            }
+        }
+
+        return names;
     }
 
     private static boolean isBackedUp(String name) {
