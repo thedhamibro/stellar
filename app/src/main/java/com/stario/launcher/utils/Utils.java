@@ -59,6 +59,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public class Utils {
+    // MET Norway blocks requests that do not say which app they come from
+    public static final String APP_USER_AGENT = "Stellar/" + BuildConfig.VERSION_NAME +
+            " github.com/thedhamibro/stellar";
     public static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/W.X.Y.Z Mobile Safari/537.36 (compatible; Googlebot/2.1; +https://www.google.com/bot.html)";
 
     private static final String TAG = "com.stario.Utils";

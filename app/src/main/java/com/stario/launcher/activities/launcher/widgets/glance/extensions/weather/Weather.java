@@ -29,7 +29,6 @@ import android.location.LocationManager;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.webkit.WebSettings;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -88,20 +87,6 @@ public class Weather extends GlanceDialogExtension {
     private static final int SUMMARY = 2;
     private static final String LOCATION_API_IP_WILDCARD = "$";
     private static final IpApiEntry[] LOCATION_APIS = new IpApiEntry[]{
-            new IpApiEntry("https://ip-api.com/json/$", new IpApiEntry.Callback[]{
-                    new IpApiEntry.Callback("lat") {
-                        @Override
-                        void assign(double value) {
-                            lat = value;
-                        }
-                    },
-                    new IpApiEntry.Callback("lon") {
-                        @Override
-                        void assign(double value) {
-                            lon = value;
-                        }
-                    }
-            }),
             new IpApiEntry("https://freeipapi.com/api/json/$", new IpApiEntry.Callback[]{
                     new IpApiEntry.Callback("latitude") {
                         @Override
@@ -709,7 +694,7 @@ public class Weather extends GlanceDialogExtension {
                 connection.setReadTimeout(REQUEST_TIMEOUT);
                 connection.setConnectTimeout(REQUEST_TIMEOUT);
                 connection.setRequestMethod("GET");
-                connection.addRequestProperty("User-Agent", WebSettings.getDefaultUserAgent(activity));
+                connection.addRequestProperty("User-Agent", Utils.APP_USER_AGENT);
                 connection.addRequestProperty("Content-type", "application/json");
 
                 connection.connect();
@@ -744,7 +729,7 @@ public class Weather extends GlanceDialogExtension {
             connection.setReadTimeout(REQUEST_TIMEOUT);
             connection.setConnectTimeout(REQUEST_TIMEOUT);
             connection.setRequestMethod("GET");
-            connection.addRequestProperty("User-Agent", WebSettings.getDefaultUserAgent(activity));
+            connection.addRequestProperty("User-Agent", Utils.APP_USER_AGENT);
             connection.setRequestProperty("Content-type", "application/json");
 
             connection.connect();

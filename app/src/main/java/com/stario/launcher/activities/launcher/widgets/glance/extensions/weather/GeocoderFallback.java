@@ -21,7 +21,6 @@ import android.app.Activity;
 import android.location.Address;
 import android.location.Geocoder;
 import android.util.Log;
-import android.webkit.WebSettings;
 
 import com.stario.launcher.utils.Utils;
 
@@ -82,7 +81,7 @@ public class GeocoderFallback {
             connection.setReadTimeout(REQUEST_TIMEOUT);
             connection.setConnectTimeout(REQUEST_TIMEOUT);
             connection.setRequestMethod("GET");
-            connection.addRequestProperty("User-Agent", WebSettings.getDefaultUserAgent(activity));
+            connection.addRequestProperty("User-Agent", Utils.APP_USER_AGENT);
             connection.addRequestProperty("Content-type", "application/json");
 
             int responseCode = connection.getResponseCode();
@@ -138,7 +137,7 @@ public class GeocoderFallback {
             connection.setReadTimeout(REQUEST_TIMEOUT);
             connection.setConnectTimeout(REQUEST_TIMEOUT);
             connection.setRequestMethod("GET");
-            connection.addRequestProperty("User-Agent", WebSettings.getDefaultUserAgent(activity));
+            connection.addRequestProperty("User-Agent", Utils.APP_USER_AGENT);
             connection.addRequestProperty("Content-type", "application/json");
 
             int responseCode = connection.getResponseCode();
