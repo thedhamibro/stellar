@@ -30,25 +30,32 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.stario.launcher.R;
 
 public class LicensesRecyclerAdapter extends RecyclerView.Adapter<LicensesRecyclerAdapter.ViewHolder> {
-    private static final String[][] licenses = {{"Android", "The Android Open Source Project", "Apache 2.0"},
+    private static final String[][] licenses = {{"Stario", "Răzvan Albu", "GPL 3.0"},
+            {"Android", "The Android Open Source Project", "Apache 2.0"},
             {"Android Fading Edge Layout", "Yang Bo", "Apache 2.0"},
             {"Android Jetpack", "The Android Open Source Project", "Apache 2.0"},
-            {"Android Support Library", "The Android Open Source Project", "Apache 2.0"},
-            {"Carbon", "Zileoni", "Apache 2.0"},
+            {"Apache Commons Lang", "The Apache Software Foundation", "Apache 2.0"},
+            {"Carbon", "Zielony", "Apache 2.0"},
             {"Date Parser", "sisyphsu", "MIT"},
-            {"Glide", "Meta", "MIT"},
+            {"DM Sans", "The DM Sans Project Authors", "SIL Open Font 1.1"},
+            {"FlexboxLayout", "Google", "Apache 2.0"},
+            {"Glide", "Google", "BSD and Apache 2.0"},
             {"Glide Transformations", "Daichi Furiya", "Apache 2.0"},
+            {"Gson", "Google", "Apache 2.0"},
             {"Hidden Api Refine Plugin", "RikkaW", "MIT"},
             {"Jsoup", "Jonathan Hedley", "MIT"},
+            {"Kotlin and Coroutines", "JetBrains", "Apache 2.0"},
+            {"Location Search", "Photon and OpenStreetMap contributors", "ODbL"},
             {"Material Components for Android", "The Android Open Source Project", "Apache 2.0"},
-            {"Material Design", "The Android Open Source Project", "Apache 2.0"},
-            {"OkHttp", "Square", "Apache 2.0"},
+            {"Material Symbols", "Google", "Apache 2.0"},
+            {"OkHttp and Okio", "Square", "Apache 2.0"},
             {"RecyclerView Fast Scroller", "Quiph", "Apache 2.0"},
+            {"Restriction Bypass", "ChickenHook", "Apache 2.0"},
             {"RSS Parser", "Marco Gomiero", "Apache 2.0"},
             {"Smart Tab Layout", "ogaclejapan", "Apache 2.0"},
             {"Squiggly Slider", "Saket Narayan", "Apache 2.0"},
             {"Sunrise Sunset Calculator", "Mike Reedell", "Apache 2.0"},
-            {"Weather Data", "MET Norway", "NLOD 2.0 and CC 4.0"},
+            {"Weather Data", "MET Norway", "NLOD 2.0 and CC BY 4.0"}
     };
 
     private final LayoutInflater inflater;
