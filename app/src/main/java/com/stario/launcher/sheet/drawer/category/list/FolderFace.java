@@ -45,6 +45,13 @@ final class FolderFace {
     }
 
     /**
+     * @return {@code true} for a tile of a single cell, which only shows a preview of the folder
+     */
+    static boolean isSmall(int width, int height) {
+        return width <= 1 && height <= 1;
+    }
+
+    /**
      * @param width      Tile width, in grid cells
      * @param height     Tile height, in grid cells
      * @param areaWidth  Width available for icons, in pixels
@@ -59,7 +66,7 @@ final class FolderFace {
         }
 
         // the icons are too small to aim at, the whole tile opens the folder
-        if (width <= 1 && height <= 1) {
+        if (isSmall(width, height)) {
             return new FolderFace(SMALL_COLUMNS, SMALL_ROWS,
                     Math.min(appCount, SMALL_COLUMNS * SMALL_ROWS), 0, 0);
         }

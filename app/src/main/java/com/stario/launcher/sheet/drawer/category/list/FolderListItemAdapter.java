@@ -35,6 +35,9 @@ import com.stario.launcher.ui.Measurements;
 import java.util.function.Supplier;
 
 public class FolderListItemAdapter extends RecyclerApplicationAdapter {
+    // the icons already have an empty margin for their shadow, more is too much on small tiles
+    private static final int SMALL_ICON_MARGIN_DP = 0;
+    private static final int ICON_MARGIN_DP = 2;
     private static final int SLOT_SIZE_DP = 56;
 
     private Category.CategoryItemListener listener;
@@ -100,6 +103,18 @@ public class FolderListItemAdapter extends RecyclerApplicationAdapter {
         if (params.height != height) {
             params.height = height;
             viewHolder.itemView.setLayoutParams(params);
+        }
+
+        boolean small = size == null || FolderFace.isSmall(size.width, size.height);
+        int margin = Measurements.dpToPx(small ? SMALL_ICON_MARGIN_DP : ICON_MARGIN_DP);
+
+        View icon = viewHolder.itemView.findViewById(R.id.icon);
+        ViewGroup.MarginLayoutParams iconParams =
+                (ViewGroup.MarginLayoutParams) icon.getLayoutParams();
+
+        if (iconParams.topMargin != margin) {
+            iconParams.setMargins(margin, margin, margin, margin);
+            icon.setLayoutParams(iconParams);
         }
     }
 

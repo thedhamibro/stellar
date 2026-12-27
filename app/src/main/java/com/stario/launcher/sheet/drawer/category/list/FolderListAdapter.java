@@ -19,6 +19,7 @@ package com.stario.launcher.sheet.drawer.category.list;
 
 import android.annotation.SuppressLint;
 import android.graphics.Rect;
+import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -54,6 +55,10 @@ import java.util.function.Supplier;
 public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.ViewHolder> {
     private static final float TARGET_ELEVATION = 10;
     private static final float TARGET_SCALE = 0.9f;
+    private static final int PADDING_DP = 6;
+    private static final int SMALL_PADDING_DP = 3;
+    private static final int NAME_SP = 12;
+    private static final int SMALL_NAME_SP = 10;
     private static final int SIZE_BUTTON_MARGIN_DP = 8;
 
     private final Category.CategoryItemListener mostUsedListener;
@@ -338,6 +343,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
     public class ViewHolder extends AsyncViewHolder {
         private TextView category;
+        private View card;
         private RecyclerView recycler;
         private FolderListItemAdapter adapter;
         private GridLayoutManager manager;
@@ -348,6 +354,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         @Override
         protected void onInflated() {
             category = itemView.findViewById(R.id.category);
+            card = itemView.findViewById(R.id.card);
             recycler = itemView.findViewById(R.id.items);
             more = itemView.findViewById(R.id.more);
             size = itemView.findViewById(R.id.size);
@@ -408,7 +415,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         public void updateCategory(Category category) {
             folder = category;
 
-            adapter.setSize(getShownSize(category));
+            applySize();
             adapter.setCategory(category);
 
             updateSizeButton();
@@ -420,9 +427,21 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
                 return;
             }
 
-            adapter.setSize(getShownSize(folder));
+            applySize();
 
             updateSizeButton();
+        }
+
+        // the smallest tiles leave as much space as possible for the icons
+        private void applySize() {
+            FolderSizes.Size current = getShownSize(folder);
+            boolean small = FolderFace.isSmall(current.width, current.height);
+            int padding = Measurements.dpToPx(small ? SMALL_PADDING_DP : PADDING_DP);
+
+            card.setPadding(padding, padding, padding, padding);
+            category.setTextSize(TypedValue.COMPLEX_UNIT_SP, small ? SMALL_NAME_SP : NAME_SP);
+
+            adapter.setSize(current);
         }
 
         private void updateSizeButton() {
