@@ -44,7 +44,7 @@ public final class FolderSizes {
     private static final int DEFAULT_COLUMNS = 4;
 
     private static final Pattern FORMAT = Pattern.compile("([1-9])x([1-9])");
-    private static final Size DEFAULT = new Size(1, 1);
+    private static final Size DEFAULT = new Size(2, 2);
     private static final Size DEFAULT_MOST_USED = new Size(4, 2);
 
     private final SharedPreferences preferences;
