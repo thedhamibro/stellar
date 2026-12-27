@@ -225,6 +225,12 @@ public class CategoryMappings {
                 return Integer.compare(aIndex, bIndex);
             }
 
+            // Folders without a saved place go last. Comparing them with the
+            // saved ones in any other way would give no consistent order.
+            if (aIndex != null || bIndex != null) {
+                return aIndex != null ? -1 : 1;
+            }
+
             return a.identifier.compareTo(b.identifier);
         }
 
