@@ -84,14 +84,13 @@ public class ClosingAnimationView extends ConstraintLayout {
                 float ord = Math.max(getMeasuredHeight() - y, y);
                 float radius = (float) Math.sqrt(abs * abs + ord * ord);
 
-                RadialGradient gradient = new RadialGradient(x, y,
-                        radius * value, Color.argb((1 - value), 0, 0, 0),
-                        Color.BLACK, android.graphics.Shader.TileMode.CLAMP);
-                paint.setShader(gradient);
+                // clear in the middle with a soft edge, everything outside is black
+                paint.setShader(new RadialGradient(x, y, radius * value * 1.2f,
+                        new int[]{Color.TRANSPARENT, Color.TRANSPARENT, Color.BLACK},
+                        new float[]{0, 0.7f, 1},
+                        android.graphics.Shader.TileMode.CLAMP));
 
-                paint.setAlpha((int) Math.min(255, 500 * (1f - value)));
-
-                canvas.drawCircle(x, y, radius, paint);
+                canvas.drawPaint(paint);
             }
         }
     }
