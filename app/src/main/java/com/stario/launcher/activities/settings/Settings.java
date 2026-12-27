@@ -62,11 +62,13 @@ import com.stario.launcher.activities.settings.dialogs.icons.IconsDialog;
 import com.stario.launcher.activities.settings.dialogs.license.LicensesDialog;
 import com.stario.launcher.activities.settings.dialogs.search.engine.SearchEngineDialog;
 import com.stario.launcher.activities.settings.dialogs.search.results.SearchResultsDialog;
+import com.stario.launcher.activities.settings.dialogs.sort.SortModeDialog;
 import com.stario.launcher.activities.settings.dialogs.theme.ThemeDialog;
 import com.stario.launcher.apps.IconPackManager;
 import com.stario.launcher.apps.LauncherApplication;
 import com.stario.launcher.apps.ProfileApplicationManager;
 import com.stario.launcher.apps.ProfileManager;
+import com.stario.launcher.apps.SortMode;
 import com.stario.launcher.preferences.Backup;
 import com.stario.launcher.preferences.Entry;
 import com.stario.launcher.preferences.Vibrations;
@@ -377,6 +379,30 @@ public class Settings extends ThemedActivity {
             }
         });
 
+        // Folder order
+        updateSortModeName();
+        findViewById(R.id.folder_sort).setOnClickListener(new View.OnClickListener() {
+            private SortModeDialog dialog;
+            private boolean showing = false;
+
+            @Override
+            public void onClick(View view) {
+                if (dialog == null) {
+                    dialog = new SortModeDialog(Settings.this);
+
+                    dialog.setOnDismissListener(dialog -> {
+                        updateSortModeName();
+                        showing = false;
+                    });
+                }
+
+                if (!showing) {
+                    dialog.show();
+                    showing = true;
+                }
+            }
+        });
+
         // Icons
         updateIconPackName();
         findViewById(R.id.icons).setOnClickListener(new View.OnClickListener() {
@@ -610,6 +636,11 @@ public class Settings extends ThemedActivity {
         boolean resultsEnabled = searchPrefs.getBoolean(WebAdapter.SEARCH_RESULTS, false);
         searchEngineContainer.setEnabled(!resultsEnabled);
         searchEngineContainer.setAlpha(!resultsEnabled ? 1f : 0.6f);
+    }
+
+    private void updateSortModeName() {
+        ((TextView) findViewById(R.id.folder_sort_name))
+                .setText(SortMode.getSaved(getApplicationContext()).label);
     }
 
     private void updateIconPackName() {
