@@ -31,6 +31,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.stario.launcher.R;
 import com.stario.launcher.apps.Category;
 import com.stario.launcher.apps.CategoryManager;
+import com.stario.launcher.apps.FolderSizes;
 import com.stario.launcher.preferences.Vibrations;
 import com.stario.launcher.sheet.drawer.category.Categories;
 import com.stario.launcher.sheet.drawer.category.folder.Folder;
@@ -55,6 +56,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
     private final CategoryManager categoryManager;
     private final ThemedActivity activity;
     private final FolderList folderList;
+    private final FolderSizes sizes;
     private final Folder folder;
 
     private boolean showMostUsed;
@@ -66,6 +68,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         this.folderList = folderList;
 
         this.categoryManager = CategoryManager.getInstance();
+        this.sizes = new FolderSizes(activity.getApplicationContext());
         this.folder = new Folder();
 
         this.listener = new CategoryManager.CategoryListener() {
@@ -138,6 +141,11 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
                 : categoryManager.get(position - getOffset());
     }
 
+    @NonNull
+    FolderSizes.Size getSize(int position) {
+        return sizes.get(getCategory(position));
+    }
+
     private int getPosition(Category category) {
         int index = categoryManager.indexOf(category);
 
@@ -207,48 +215,70 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         private TextView category;
         private RecyclerView recycler;
         private FolderListItemAdapter adapter;
+        private GridLayoutManager manager;
+        private TextView more;
 
         @Override
         protected void onInflated() {
             category = itemView.findViewById(R.id.category);
             recycler = itemView.findViewById(R.id.items);
+            more = itemView.findViewById(R.id.more);
 
-            recycler.setLayoutManager(createManager());
-            recycler.setItemAnimator(null);
-
-            adapter = new FolderListItemAdapter(activity);
-
-            recycler.setAdapter(adapter);
-
-            itemView.setHapticFeedbackEnabled(false);
-            recycler.setHapticFeedbackEnabled(false);
-        }
-
-        @NonNull
-        private GridLayoutManager createManager() {
-            GridLayoutManager gridLayoutManager = new GridLayoutManager(activity, 4) {
+            manager = new GridLayoutManager(activity, 1) {
                 @Override
                 public boolean supportsPredictiveItemAnimations() {
                     return false;
                 }
             };
 
-            gridLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            recycler.setLayoutManager(manager);
+            recycler.setItemAnimator(null);
+
+            adapter = new FolderListItemAdapter(activity);
+            adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
                 @Override
-                public int getSpanSize(int position) {
-                    if (position < FolderListItemAdapter.SOFT_LIMIT ||
-                            (adapter != null && adapter.getItemCount() < FolderListItemAdapter.HARD_LIMIT)) {
-                        return 2;
-                    } else {
-                        return 1;
-                    }
+                public void onChanged() {
+                    updateFace();
                 }
             });
 
-            return gridLayoutManager;
+            recycler.setAdapter(adapter);
+
+            // how many icons fit is only known after the tile got its size
+            recycler.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                                oldLeft, oldTop, oldRight, oldBottom) -> {
+                int width = right - left;
+                int height = bottom - top;
+
+                if (width != oldRight - oldLeft || height != oldBottom - oldTop) {
+                    UiUtils.post(() -> adapter.setArea(width, height));
+                }
+            });
+
+            itemView.setHapticFeedbackEnabled(false);
+            recycler.setHapticFeedbackEnabled(false);
+        }
+
+        private void updateFace() {
+            FolderFace face = adapter.getFace();
+
+            manager.setSpanCount(face.columns);
+
+            if (face.overflow > 0) {
+                ViewGroup.LayoutParams params = more.getLayoutParams();
+                params.width = adapter.getSlotWidth();
+                params.height = adapter.getSlotHeight();
+                more.setLayoutParams(params);
+
+                more.setText(activity.getString(R.string.folder_more_apps, face.overflow));
+                more.setVisibility(View.VISIBLE);
+            } else {
+                more.setVisibility(View.GONE);
+            }
         }
 
         public void updateCategory(Category category) {
+            adapter.setSize(sizes.get(category));
             adapter.setCategory(category);
         }
     }
@@ -294,15 +324,20 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
                         FragmentTransaction transaction = fragmentManager.beginTransaction();
 
                         for (int position = 0;
-                             position < viewHolder.adapter.getItemCount() &&
-                                     position < FolderListItemAdapter.HARD_LIMIT;
+                             position < viewHolder.adapter.getItemCount();
                              position++) {
 
                             View group = layoutManager.findViewByPosition(position);
+
+                            // not laid out yet
+                            if (group == null) {
+                                continue;
+                            }
+
                             excluded.add(group);
 
                             AdaptiveIconView icon = getIcon(group);
-                            if (icon != null) {
+                            if (icon != null && icon.getTransitionName() != null) {
                                 transaction.addSharedElement(icon, icon.getTransitionName());
                                 excluded.add(icon);
                             }
@@ -339,6 +374,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
         viewHolder.itemView.setOnClickListener(clickListener);
         viewHolder.recycler.setOnClickListener(clickListener);
+        viewHolder.more.setOnClickListener(clickListener);
 
         viewHolder.updateCategory(category);
     }

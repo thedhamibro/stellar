@@ -19,28 +19,88 @@ package com.stario.launcher.sheet.drawer.category.list;
 
 import android.annotation.SuppressLint;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.stario.launcher.R;
 import com.stario.launcher.apps.Category;
+import com.stario.launcher.apps.FolderSizes;
 import com.stario.launcher.apps.LauncherApplication;
 import com.stario.launcher.sheet.drawer.RecyclerApplicationAdapter;
 import com.stario.launcher.themes.ThemedActivity;
+import com.stario.launcher.ui.Measurements;
 
 import java.util.function.Supplier;
 
 public class FolderListItemAdapter extends RecyclerApplicationAdapter {
-    public static final int SOFT_LIMIT = 3;
-    public static final int HARD_LIMIT = 5;
+    private static final int SLOT_SIZE_DP = 56;
 
     private Category.CategoryItemListener listener;
     private RecyclerView recyclerView;
+    private FolderSizes.Size size;
     private Category category;
+    private int areaHeight;
+    private int areaWidth;
 
     public FolderListItemAdapter(ThemedActivity activity) {
         super(activity);
+    }
+
+    /**
+     * @param size Size of the folder's tile, in grid cells
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    public void setSize(@NonNull FolderSizes.Size size) {
+        if (this.size == null || this.size.width != size.width
+                || this.size.height != size.height) {
+            this.size = size;
+
+            notifyDataSetChanged();
+        }
+    }
+
+    /**
+     * Sets the space available for icons, in pixels. Nothing is shown until it is known.
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    public void setArea(int width, int height) {
+        if (areaWidth != width || areaHeight != height) {
+            areaWidth = width;
+            areaHeight = height;
+
+            notifyDataSetChanged();
+        }
+    }
+
+    // not cached, the category can change before its listener is called
+    @NonNull
+    FolderFace getFace() {
+        return FolderFace.of(size != null ? size.width : 1, size != null ? size.height : 1,
+                areaWidth, areaHeight, Measurements.dpToPx(SLOT_SIZE_DP),
+                category != null ? category.getSize() : 0);
+    }
+
+    int getSlotWidth() {
+        return areaWidth / getFace().columns;
+    }
+
+    int getSlotHeight() {
+        return areaHeight / getFace().rows;
+    }
+
+    @Override
+    public void onBind(@NonNull ApplicationViewHolder viewHolder, int index) {
+        super.onBind(viewHolder, index);
+
+        ViewGroup.LayoutParams params = viewHolder.itemView.getLayoutParams();
+        int height = getSlotHeight();
+
+        if (params.height != height) {
+            params.height = height;
+            viewHolder.itemView.setLayoutParams(params);
+        }
     }
 
     @SuppressLint("NotifyDataSetChanged")
@@ -104,7 +164,7 @@ public class FolderListItemAdapter extends RecyclerApplicationAdapter {
                     return;
                 }
 
-                if (position >= SOFT_LIMIT && category.getSize() >= HARD_LIMIT) {
+                if (position >= getFace().launchable) {
                     View folder = (View) itemView.getParent();
 
                     while (!(folder.getParent() instanceof RecyclerView)) {
@@ -174,6 +234,6 @@ public class FolderListItemAdapter extends RecyclerApplicationAdapter {
 
     @Override
     public int getTotalItemCount() {
-        return category != null ? Math.min(category.getSize(), HARD_LIMIT) : 0;
+        return getFace().visible;
     }
 }
