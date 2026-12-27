@@ -62,6 +62,11 @@ public class LockDetector extends DynamicGridLayout {
             shouldIntercept = true;
             requestDisallowInterceptTouchEvent(true);
 
+            // the parent won't see this finger lift, so stop its long press here
+            if (getParent() instanceof View) {
+                ((View) getParent()).cancelLongPress();
+            }
+
             return true;
         }
 
