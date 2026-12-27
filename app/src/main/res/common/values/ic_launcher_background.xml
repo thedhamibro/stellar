@@ -1,6 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!--
-  ~ Copyright (C) 2025 Răzvan Albu
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (C) 2026 thedhamibro
   ~
   ~ This program is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
@@ -17,5 +16,5 @@
   -->
 
 <resources>
-    <color name="ic_launcher_background">#100705</color>
+    <color name="ic_launcher_background">#1B1A3A</color>
 </resources>
