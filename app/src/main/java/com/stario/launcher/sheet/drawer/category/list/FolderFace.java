@@ -67,6 +67,11 @@ final class FolderFace {
 
         // the icons are too small to aim at, the whole tile opens the folder
         if (isSmall(width, height)) {
+            // a single app fills the tile
+            if (appCount == 1) {
+                return new FolderFace(1, 1, 1, 0, 0);
+            }
+
             return new FolderFace(SMALL_COLUMNS, SMALL_ROWS,
                     Math.min(appCount, SMALL_COLUMNS * SMALL_ROWS), 0, 0);
         }
