@@ -91,6 +91,10 @@ final class GridPacker {
         return tiles.get(index);
     }
 
+    int size() {
+        return tiles.size();
+    }
+
     int getRowCount() {
         return occupied.size();
     }

@@ -34,13 +34,17 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
     private final SizeLookup sizeLookup;
     private final int columns;
 
+    private GridPacker packer;
     private int pendingPosition;
     private int contentHeight;
     private int scrollOffset;
+    private int gridStart;
+    private int cellSize;
 
     public FolderGridLayoutManager(int columns, @NonNull SizeLookup sizeLookup) {
         this.columns = Math.max(1, columns);
         this.sizeLookup = sizeLookup;
+        this.packer = new GridPacker(this.columns);
         this.pendingPosition = RecyclerView.NO_POSITION;
         this.contentHeight = 0;
         this.scrollOffset = 0;
@@ -67,9 +71,11 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
         detachAndScrapAttachedViews(recycler);
 
         int availableWidth = getWidth() - getPaddingLeft() - getPaddingRight();
-        int cellSize = availableWidth / columns;
         // never ask for more than what the adapter has reported
         int count = state.getItemCount();
+
+        cellSize = availableWidth / columns;
+        packer = new GridPacker(columns);
 
         if (count == 0 || cellSize <= 0) {
             contentHeight = 0;
@@ -78,7 +84,6 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
             return;
         }
 
-        GridPacker packer = new GridPacker(columns);
         for (int position = 0; position < count; position++) {
             FolderSizes.Size size = sizeLookup.getSize(position);
 
@@ -97,9 +102,9 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
         scrollOffset = clampOffset(scrollOffset);
 
         // the cells might not fill the whole width
-        int start = getPaddingLeft() + (availableWidth - cellSize * columns) / 2;
+        gridStart = getPaddingLeft() + (availableWidth - cellSize * columns) / 2;
         int top = getPaddingTop() - scrollOffset;
-        boolean mirrored = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        boolean mirrored = isMirrored();
 
         for (int position = 0; position < count; position++) {
             GridPacker.Tile tile = packer.get(position);
@@ -108,7 +113,7 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
             int column = mirrored ? columns - tile.column - tile.width : tile.column;
             int width = tile.width * cellSize;
             int height = tile.height * cellSize;
-            int tileLeft = start + column * cellSize;
+            int tileLeft = gridStart + column * cellSize;
             int tileTop = top + tile.row * cellSize;
 
             addView(view);
@@ -123,6 +128,58 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
         super.onLayoutCompleted(state);
 
         pendingPosition = RecyclerView.NO_POSITION;
+    }
+
+    int getColumnCount() {
+        return columns;
+    }
+
+    private boolean isMirrored() {
+        return getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+    }
+
+    /**
+     * Lays the tiles out again after one was resized. The others slide
+     * to their new places and the resized one stays on screen.
+     */
+    void onTileResized(int position) {
+        requestSimpleAnimationsInNextLayout();
+        scrollToPosition(position);
+    }
+
+    /**
+     * @param position     Position of the dragged tile
+     * @param first        First position the tile can move to
+     * @param tile         View of the dragged tile
+     * @param translationX Horizontal distance from where the tile is laid out
+     * @param translationY Vertical distance from where the tile is laid out
+     * @return The position that puts the tile closest to where it is held
+     */
+    int findTarget(int position, int first, @NonNull View tile,
+                   float translationX, float translationY) {
+        int count = packer.size();
+
+        // the folders changed and are not laid out yet
+        if (count != getItemCount() || cellSize <= 0) {
+            return position;
+        }
+
+        int[] widths = new int[count];
+        int[] heights = new int[count];
+
+        for (int index = 0; index < count; index++) {
+            widths[index] = packer.get(index).width;
+            heights[index] = packer.get(index).height;
+        }
+
+        float column = (tile.getLeft() + translationX - gridStart) / cellSize;
+        float row = (tile.getTop() + translationY - getPaddingTop() + scrollOffset) / cellSize;
+
+        if (isMirrored()) {
+            column = columns - column - (float) tile.getWidth() / cellSize;
+        }
+
+        return GridReorder.findTarget(columns, widths, heights, position, first, column, row);
     }
 
     private int getVisibleHeight() {
