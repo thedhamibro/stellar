@@ -18,11 +18,14 @@
 package com.stario.launcher.sheet.drawer.category.list;
 
 import android.annotation.SuppressLint;
+import android.graphics.Rect;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -36,6 +39,7 @@ import com.stario.launcher.preferences.Vibrations;
 import com.stario.launcher.sheet.drawer.category.Categories;
 import com.stario.launcher.sheet.drawer.category.folder.Folder;
 import com.stario.launcher.themes.ThemedActivity;
+import com.stario.launcher.ui.Measurements;
 import com.stario.launcher.ui.icons.AdaptiveIconView;
 import com.stario.launcher.ui.recyclers.async.AsyncRecyclerAdapter;
 import com.stario.launcher.ui.utils.UiUtils;
@@ -50,6 +54,7 @@ import java.util.function.Supplier;
 public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.ViewHolder> {
     private static final float TARGET_ELEVATION = 10;
     private static final float TARGET_SCALE = 0.9f;
+    private static final int SIZE_BUTTON_MARGIN_DP = 8;
 
     private final Category.CategoryItemListener mostUsedListener;
     private final CategoryManager.CategoryListener listener;
@@ -59,7 +64,9 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
     private final FolderSizes sizes;
     private final Folder folder;
 
+    private RecyclerView recyclerView;
     private boolean showMostUsed;
+    private Category selected;
 
     public FolderListAdapter(ThemedActivity activity, FolderList folderList) {
         super(activity);
@@ -152,18 +159,24 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         return index >= 0 ? index + getOffset() : index;
     }
 
-    public boolean isMovable(RecyclerView.ViewHolder holder) {
-        return holder.getBindingAdapterPosition() >= getOffset();
+    /**
+     * @return The first position a folder can be moved to
+     */
+    int getFirstMovable() {
+        return getOffset();
     }
 
-    public boolean move(RecyclerView.ViewHolder viewHolder, RecyclerView.ViewHolder targetHolder) {
-        int position = viewHolder.getBindingAdapterPosition();
-        int target = targetHolder.getBindingAdapterPosition();
+    public boolean isMovable(RecyclerView.ViewHolder holder) {
+        return holder.getBindingAdapterPosition() >= getFirstMovable();
+    }
 
-        if (position == target
-                || position == RecyclerView.NO_POSITION
-                || target == RecyclerView.NO_POSITION
-                || !isMovable(viewHolder) || !isMovable(targetHolder)) {
+    public boolean move(RecyclerView.ViewHolder viewHolder, int target) {
+        int position = viewHolder.getBindingAdapterPosition();
+
+        // the folders can change while one is dragged
+        if (position == target || !isMovable(viewHolder)
+                || target < getFirstMovable()
+                || Math.max(position, target) >= getItemCount()) {
             return false;
         }
 
@@ -177,6 +190,77 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         }
 
         return true;
+    }
+
+    boolean isEditing() {
+        return selected != null;
+    }
+
+    /**
+     * Shows the size button on a folder, and hides it from the one that had it.
+     *
+     * @return {@code true} if the folder is selected
+     */
+    boolean select(@NonNull RecyclerView.ViewHolder holder) {
+        Category folder = ((ViewHolder) holder).folder;
+
+        // still being inflated, or already removed
+        if (folder == null || holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION) {
+            return false;
+        }
+
+        selected = folder;
+        updateSelection();
+
+        return true;
+    }
+
+    void clearSelection() {
+        selected = null;
+        updateSelection();
+    }
+
+    private void updateSelection() {
+        if (recyclerView != null) {
+            for (int index = 0; index < recyclerView.getChildCount(); index++) {
+                ((ViewHolder) recyclerView.getChildViewHolder(recyclerView.getChildAt(index)))
+                        .updateSizeButton();
+            }
+        }
+    }
+
+    /**
+     * @return Size of the selected folder, or {@code null} if there is none
+     */
+    @Nullable
+    FolderSizes.Size getSelectedSize() {
+        return selected != null ? sizes.get(selected) : null;
+    }
+
+    /**
+     * Saves a new size for the selected folder. The tiles have to be laid out again afterwards.
+     *
+     * @return Position of the folder, or {@link RecyclerView#NO_POSITION} if it is gone
+     */
+    int resizeSelected(@NonNull FolderSizes.Size size) {
+        if (selected == null || recyclerView == null) {
+            return RecyclerView.NO_POSITION;
+        }
+
+        for (int index = 0; index < recyclerView.getChildCount(); index++) {
+            ViewHolder holder = (ViewHolder) recyclerView
+                    .getChildViewHolder(recyclerView.getChildAt(index));
+
+            if (selected.equals(holder.folder)) {
+                sizes.set(selected, size);
+                holder.adapter.setSize(size);
+                holder.updateSizeButton();
+
+                return holder.getBindingAdapterPosition();
+            }
+        }
+
+        return RecyclerView.NO_POSITION;
     }
 
     public void focus(RecyclerView.ViewHolder holder) {
@@ -216,13 +300,16 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         private RecyclerView recycler;
         private FolderListItemAdapter adapter;
         private GridLayoutManager manager;
+        private Category folder;
         private TextView more;
+        private TextView size;
 
         @Override
         protected void onInflated() {
             category = itemView.findViewById(R.id.category);
             recycler = itemView.findViewById(R.id.items);
             more = itemView.findViewById(R.id.more);
+            size = itemView.findViewById(R.id.size);
 
             manager = new GridLayoutManager(activity, 1) {
                 @Override
@@ -278,8 +365,50 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         }
 
         public void updateCategory(Category category) {
+            folder = category;
+
             adapter.setSize(sizes.get(category));
             adapter.setCategory(category);
+
+            updateSizeButton();
+        }
+
+        private void updateSizeButton() {
+            // not inflated or not bound yet
+            if (folder == null) {
+                return;
+            }
+
+            if (folder.equals(selected)) {
+                FolderSizes.Size current = sizes.get(folder);
+
+                size.setText(activity.getString(R.string.folder_size,
+                        current.width, current.height));
+                size.setVisibility(View.VISIBLE);
+            } else {
+                size.setVisibility(View.GONE);
+            }
+        }
+
+        /**
+         * @return The size button if it is shown and was touched, {@code null} otherwise
+         */
+        @Nullable
+        View getTouchedSizeButton(@NonNull MotionEvent event) {
+            if (size == null || size.getVisibility() != View.VISIBLE) {
+                return null;
+            }
+
+            int[] location = new int[2];
+            size.getLocationOnScreen(location);
+
+            Rect area = new Rect(location[0], location[1],
+                    location[0] + size.getWidth(), location[1] + size.getHeight());
+            // the button is small, also take touches right next to it
+            int margin = -Measurements.dpToPx(SIZE_BUTTON_MARGIN_DP);
+            area.inset(margin, margin);
+
+            return area.contains((int) event.getRawX(), (int) event.getRawY()) ? size : null;
         }
     }
 
@@ -381,6 +510,8 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
     @Override
     public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        this.recyclerView = recyclerView;
+
         categoryManager.addOnCategoryUpdateListener(listener);
 
         Category mostUsed = categoryManager.getMostUsed();
@@ -392,6 +523,8 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
     @Override
     public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+        this.recyclerView = null;
+
         categoryManager.removeOnCategoryUpdateListener(listener);
         categoryManager.getMostUsed().removeCategoryItemListener(mostUsedListener);
         super.onDetachedFromRecyclerView(recyclerView);

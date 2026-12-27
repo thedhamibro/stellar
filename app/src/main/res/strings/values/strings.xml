@@ -188,6 +188,7 @@
     <string name="sort_alphabetical">A to Z</string>
     <string name="sort_custom">Custom</string>
     <string name="folder_more_apps">+%1$d</string>
+    <string name="folder_size">%1$d×%2$d</string>
 
     <!-- Applications -->
     <string name="uninstall">Uninstall</string>

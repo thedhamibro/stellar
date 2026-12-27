@@ -78,4 +78,20 @@
 
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/size"
+        android:layout_width="wrap_content"
+        android:layout_height="28dp"
+        android:layout_gravity="top|end"
+        android:background="@drawable/background_folder_size"
+        android:fontFamily="@font/dm_sans_medium"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:minWidth="40dp"
+        android:paddingHorizontal="8dp"
+        android:textColor="?attr/colorOnPrimaryContainer"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
 </FrameLayout>

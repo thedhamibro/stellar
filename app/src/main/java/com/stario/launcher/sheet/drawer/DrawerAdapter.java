@@ -35,6 +35,7 @@ import com.stario.launcher.apps.ProfileApplicationManager;
 import com.stario.launcher.apps.ProfileManager;
 import com.stario.launcher.apps.interfaces.LauncherProfileListener;
 import com.stario.launcher.sheet.drawer.category.Categories;
+import com.stario.launcher.sheet.drawer.category.list.FolderList;
 import com.stario.launcher.sheet.drawer.list.List;
 
 import java.util.ArrayList;
@@ -241,8 +242,19 @@ public class DrawerAdapter extends FragmentPagerAdapter {
         }
     }
 
+    /**
+     * Goes one step back in the categories page.
+     *
+     * @return {@code true} if there was something to close
+     */
     public boolean collapse() {
         if (!fragmentManager.isDestroyed()) {
+            for (Fragment fragment : fragmentManager.getFragments()) {
+                if (fragment instanceof FolderList && ((FolderList) fragment).stopEditing()) {
+                    return true;
+                }
+            }
+
             return fragmentManager.popBackStackImmediate(Categories.FOLDER_STACK_ID,
                     FragmentManager.POP_BACK_STACK_INCLUSIVE);
         } else {

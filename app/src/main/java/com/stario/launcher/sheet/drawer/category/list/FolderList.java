@@ -18,25 +18,21 @@
 package com.stario.launcher.sheet.drawer.category.list;
 
 import android.annotation.SuppressLint;
-import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.recyclerview.widget.DefaultItemAnimator;
-import androidx.recyclerview.widget.ItemTouchHelper;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.stario.launcher.R;
 import com.stario.launcher.apps.CategoryManager;
-import com.stario.launcher.preferences.Vibrations;
 import com.stario.launcher.sheet.drawer.DrawerPage;
 
 public class FolderList extends DrawerPage {
     private static final int COLUMNS = 4;
+
+    private FolderEditController editController;
 
     @NonNull
     @SuppressLint("ClickableViewAccessibility")
@@ -47,81 +43,28 @@ public class FolderList extends DrawerPage {
         View rootView = super.onCreateView(inflater, container, savedInstanceState);
 
         FolderListAdapter adapter = new FolderListAdapter(activity, this);
+        FolderGridLayoutManager manager = new FolderGridLayoutManager(COLUMNS, adapter::getSize);
 
-        drawer.setLayoutManager(new FolderGridLayoutManager(COLUMNS, adapter::getSize));
+        drawer.setLayoutManager(manager);
         drawer.setItemAnimator(null);
 
         drawer.setAdapter(adapter);
 
-        ItemTouchHelper.Callback callback = new ItemTouchHelper.Callback() {
-            @Override
-            public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, @NonNull RecyclerView.ViewHolder target) {
-                if (adapter.move(viewHolder, target)) {
-                    Vibrations.getInstance().vibrate();
-                }
-
-                return false;
-            }
-
-            @Override
-            public void onSelectedChanged(@Nullable RecyclerView.ViewHolder viewHolder, int actionState) {
-                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG
-                        && viewHolder != null) {
-                    viewHolder.itemView.forceLayout();
-                    adapter.focus(viewHolder);
-
-                    drawer.setItemAnimator(new DefaultItemAnimator());
-
-                    Vibrations.getInstance().vibrate();
-
-                    activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LOCKED);
-                }
-            }
-
-            @Override
-            public int interpolateOutOfBoundsScroll(@NonNull RecyclerView recyclerView, int viewSize, int viewSizeOutOfBounds, int totalSize, long msSinceStartScroll) {
-                return Math.min(super.interpolateOutOfBoundsScroll(recyclerView, viewSize, viewSizeOutOfBounds, totalSize, msSinceStartScroll), 100);
-            }
-
-            @Override
-            public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
-                if (!adapter.isMovable(viewHolder)) {
-                    return 0;
-                }
-
-                return makeFlag(ItemTouchHelper.ACTION_STATE_DRAG, ItemTouchHelper.DOWN | ItemTouchHelper.UP | ItemTouchHelper.START | ItemTouchHelper.END);
-            }
-
-            @Override
-            public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
-                adapter.reset(viewHolder);
-
-                RecyclerView.ItemAnimator itemAnimator = drawer.getItemAnimator();
-
-                if (itemAnimator != null) {
-                    itemAnimator.isRunning(() -> drawer.setItemAnimator(null));
-                }
-
-                activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-            }
-
-            @Override
-            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-            }
-
-            @Override
-            public boolean isItemViewSwipeEnabled() {
-                return false;
-            }
-        };
-
-        ItemTouchHelper itemTouchHelper = new ItemTouchHelper(callback);
-        itemTouchHelper.attachToRecyclerView(drawer);
+        editController = new FolderEditController(activity, drawer, manager, adapter);
 
         drawer.post(this::startPostponedEnterTransition);
         CategoryManager.getInstance().addOnReadyListener(this::showLayout);
 
         return rootView;
+    }
+
+    /**
+     * Leaves edit mode, unless a folder is being dragged.
+     *
+     * @return {@code true} if a folder was being edited
+     */
+    public boolean stopEditing() {
+        return editController != null && editController.onBackPressed();
     }
 
     // back from an app or from the settings
@@ -137,7 +80,19 @@ public class FolderList extends DrawerPage {
     public void scrollToTop() {
         super.scrollToTop();
 
+        if (editController != null) {
+            editController.stop();
+        }
+
         CategoryManager.getInstance().refreshOrder();
+    }
+
+    @Override
+    public void onDestroyView() {
+        editController.stop();
+        editController = null;
+
+        super.onDestroyView();
     }
 
     @Override
