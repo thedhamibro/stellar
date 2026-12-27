@@ -40,18 +40,23 @@ final class GridPacker {
      * Tiles wider than the grid are narrowed to fit.
      */
     void add(int width, int height) {
+        Tile tile = find(width, height);
+
+        occupy(tile);
+        tiles.add(tile);
+    }
+
+    /**
+     * @return Where a tile would be placed if it was added next
+     */
+    Tile find(int width, int height) {
         width = Math.max(1, Math.min(width, columns));
         height = Math.max(1, height);
 
         for (int row = 0; ; row++) {
             for (int column = 0; column + width <= columns; column++) {
                 if (isFree(column, row, width, height)) {
-                    Tile tile = new Tile(column, row, width, height);
-
-                    occupy(tile);
-                    tiles.add(tile);
-
-                    return;
+                    return new Tile(column, row, width, height);
                 }
             }
         }
