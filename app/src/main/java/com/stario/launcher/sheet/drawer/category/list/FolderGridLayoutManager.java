@@ -134,6 +134,24 @@ public class FolderGridLayoutManager extends RecyclerView.LayoutManager {
         return columns;
     }
 
+    int getCellSize() {
+        return cellSize;
+    }
+
+    /**
+     * Starts a resize of a tile, limited by the space between it and the edge of the grid.
+     */
+    @NonNull
+    GridResize startResize(@NonNull View tile, boolean fromLeft) {
+        int width = Math.round((float) tile.getWidth() / cellSize);
+        int height = Math.round((float) tile.getHeight() / cellSize);
+        int column = Math.round((float) (tile.getLeft() - gridStart) / cellSize);
+
+        return new GridResize(fromLeft, width, height,
+                fromLeft ? column + width : columns - column,
+                FolderSizes.MAX_SIZE, cellSize);
+    }
+
     private boolean isMirrored() {
         return getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
     }

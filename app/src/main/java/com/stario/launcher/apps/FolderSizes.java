@@ -32,6 +32,11 @@ import java.util.regex.Pattern;
  * from the folder order because saving the order clears its whole store.
  */
 public final class FolderSizes {
+    /**
+     * Largest width or height that can be saved
+     */
+    public static final int MAX_SIZE = 9;
+
     private static final Pattern FORMAT = Pattern.compile("([1-9])x([1-9])");
     private static final Size DEFAULT = new Size(1, 1);
     private static final Size DEFAULT_MOST_USED = new Size(4, 2);
@@ -72,8 +77,8 @@ public final class FolderSizes {
         public final int height;
 
         /**
-         * @param width  Width in grid cells, from 1 to 9
-         * @param height Height in grid cells, from 1 to 9
+         * @param width  Width in grid cells, from 1 to {@link #MAX_SIZE}
+         * @param height Height in grid cells, from 1 to {@link #MAX_SIZE}
          */
         public Size(int width, int height) {
             this.width = width;
