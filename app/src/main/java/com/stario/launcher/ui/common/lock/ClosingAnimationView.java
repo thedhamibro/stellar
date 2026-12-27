@@ -127,7 +127,7 @@ public class ClosingAnimationView extends ConstraintLayout {
         }
 
         animator = ValueAnimator.ofFloat(1f, 0f);
-        animator.setDuration(Animation.EXTENDED.getDuration());
+        animator.setDuration(Animation.LONG.getDuration());
         animator.setInterpolator(new FastOutSlowInInterpolator());
 
         animator.addUpdateListener(animation -> {
