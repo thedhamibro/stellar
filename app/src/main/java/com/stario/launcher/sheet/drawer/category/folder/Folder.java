@@ -204,7 +204,11 @@ public class Folder extends ListDrawerPage {
         setOnCreateListener(() -> {
             this.identifier = identifier;
 
-            adapter = new FolderAdapter(activity, identifier, itemTouchHelper);
+            Category category = CategoryManager.getInstance().get(identifier);
+            boolean reorderable = category != null && category.isReorderable();
+
+            adapter = new FolderAdapter(activity, identifier,
+                    reorderable ? itemTouchHelper : null);
             drawer.setAdapter(adapter);
 
             drawer.post(() -> {

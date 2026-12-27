@@ -146,6 +146,22 @@ public class FolderList extends DrawerPage {
         return rootView;
     }
 
+    // back from an app or from the settings
+    @Override
+    public void onResume() {
+        super.onResume();
+
+        CategoryManager.getInstance().refreshOrder();
+    }
+
+    // called when the drawer closes, so the new order is ready before it opens again
+    @Override
+    public void scrollToTop() {
+        super.scrollToTop();
+
+        CategoryManager.getInstance().refreshOrder();
+    }
+
     @Override
     protected int getLayoutResID() {
         return R.layout.drawer_folder_list;

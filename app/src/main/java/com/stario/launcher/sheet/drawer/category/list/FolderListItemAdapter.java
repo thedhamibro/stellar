@@ -82,6 +82,13 @@ public class FolderListItemAdapter extends RecyclerApplicationAdapter {
                         recyclerView.post(() -> notifyDataSetChanged());
                     }
                 }
+
+                @Override
+                public void onRearranged() {
+                    if (recyclerView != null) {
+                        recyclerView.post(() -> notifyDataSetChanged());
+                    }
+                }
             };
 
             category.addCategoryItemListener(listener);

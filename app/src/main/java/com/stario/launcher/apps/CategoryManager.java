@@ -67,6 +67,7 @@ public final class CategoryManager {
     private final SharedPreferences customCategoryNames;
     private final SharedPreferences remappedCategories;
     private final List<Category> categories;
+    private final Runnable orderRefresher;
 
     private CategoryManager(@NonNull Stario stario) {
         this.categories = Collections.synchronizedList(new ArrayList<>());
@@ -75,6 +76,7 @@ public final class CategoryManager {
         this.resolvedCategoryResources = new HashMap<>();
         this.profileListeners = new HashMap<>();
         this.categoryListeners = new ArrayList<>();
+        this.orderRefresher = this::updateOrder;
 
         CategoryMappings.from(stario);
         comparator = CategoryMappings.getCategoryComparator();
@@ -139,6 +141,23 @@ public final class CategoryManager {
 
         manager.addApplicationListener(listener);
         profileListeners.put(manager.handle, listener);
+    }
+
+    /**
+     * Sorts the apps again if the launch counts or the {@link SortMode} changed.
+     * Runs later on the UI thread, multiple calls in a row only sort once.
+     */
+    public void refreshOrder() {
+        UiUtils.removeUICallback(orderRefresher);
+        UiUtils.post(orderRefresher);
+    }
+
+    private void updateOrder() {
+        CategoryMappings.reloadSortMode();
+
+        for (Category category : categories) {
+            category.sort();
+        }
     }
 
     private void unregisterProfile(UserHandle handle) {

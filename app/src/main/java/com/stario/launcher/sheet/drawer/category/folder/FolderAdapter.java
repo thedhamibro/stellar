@@ -102,6 +102,14 @@ class FolderAdapter extends RecyclerApplicationAdapter {
                     });
                 }
             }
+
+            @SuppressLint("NotifyDataSetChanged")
+            @Override
+            public void onRearranged() {
+                if (recyclerView != null) {
+                    recyclerView.post(() -> notifyDataSetChanged());
+                }
+            }
         };
     }
 

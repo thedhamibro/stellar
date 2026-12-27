@@ -33,18 +33,57 @@ import java.util.Map;
 public class CategoryMappings {
     private static CategoryMappings instance;
     private final SharedPreferencesProvider provider;
+    private final SharedPreferences launches;
+    private final Stario stario;
 
-    private CategoryMappings(SharedPreferencesProvider provider) {
+    private SortMode sortMode;
+
+    private CategoryMappings(Stario stario, SharedPreferencesProvider provider) {
+        this.stario = stario;
         this.provider = provider;
+        this.launches = stario.getSharedPreferences(Entry.APP_LAUNCHES);
+        this.sortMode = SortMode.getSaved(stario);
     }
 
     public static void from(Stario stario) {
         if (instance == null) {
-            instance = new CategoryMappings((name) ->
+            instance = new CategoryMappings(stario, (name) ->
                     stario.getSharedPreferences(
                             Entry.CATEGORY_MAP.toSubPreference(name), Context.MODE_PRIVATE)
             );
         }
+    }
+
+    /**
+     * Picks up a changed setting. Categories have to be sorted again afterwards.
+     */
+    static void reloadSortMode() {
+        instance.sortMode = SortMode.getSaved(instance.stario);
+    }
+
+    static SortMode getSortMode() {
+        return instance.sortMode;
+    }
+
+    static int getLaunchCount(LauncherApplication application) {
+        return application.getLaunchCount(instance.launches);
+    }
+
+    static int compareByLabel(LauncherApplication a, LauncherApplication b) {
+        int result = a.getLabel().compareToIgnoreCase(b.getLabel());
+
+        if (result == 0) {
+            result = a.compareTo(b);
+        }
+
+        return result != 0 ? result :
+                a.getInfo().packageName.compareTo(b.getInfo().packageName);
+    }
+
+    static int compareByUsage(LauncherApplication a, LauncherApplication b) {
+        int result = Integer.compare(getLaunchCount(b), getLaunchCount(a));
+
+        return result != 0 ? result : compareByLabel(a, b);
     }
 
     /**
@@ -61,10 +100,10 @@ public class CategoryMappings {
 
     /**
      * @param category The category for which to retrieve the application comparator.
-     * @return A comparator for sorting {@link LauncherApplication} objects.
+     * @return A comparator for sorting {@link LauncherApplication} objects by the current {@link SortMode}.
      * @throws NoExistingInstanceException If the singleton instance has not been initialized.
      */
-    public static Comparator<LauncherApplication> getCategoryApplicationComparator(Category category) {
+    static ApplicationComparator getCategoryApplicationComparator(Category category) {
         if (instance == null) {
             throw new NoExistingInstanceException(CategoryMappings.class);
         }
@@ -80,7 +119,7 @@ public class CategoryMappings {
         abstract void updatePermutation();
     }
 
-    private static class ApplicationComparator extends Comparator<LauncherApplication> {
+    static class ApplicationComparator extends Comparator<LauncherApplication> {
         private final Map<String, Integer> indexCache;
         private final SharedPreferences categoryMap;
         private final Category category;
@@ -108,8 +147,26 @@ public class CategoryMappings {
                     application.getInfo().packageName + ":" + application.getProfile().hashCode();
         }
 
+        /**
+         * @return {@code true} if the application has a place in the custom order
+         */
+        boolean isPlaced(LauncherApplication application) {
+            return indexCache.containsKey(getApplicationKey(application));
+        }
+
         @Override
         public int compare(LauncherApplication a, LauncherApplication b) {
+            switch (instance.sortMode) {
+                case MOST_USED:
+                    return compareByUsage(a, b);
+                case ALPHABETICAL:
+                    return compareByLabel(a, b);
+                default:
+                    return compareByCustomOrder(a, b);
+            }
+        }
+
+        private int compareByCustomOrder(LauncherApplication a, LauncherApplication b) {
             Integer aIndex = indexCache.get(getApplicationKey(a));
             Integer bIndex = indexCache.get(getApplicationKey(b));
 

@@ -106,6 +106,12 @@ class PinnedAppsAdapter extends RecyclerApplicationAdapter {
             public void onSwapped(int index1, int index2) {
                 notifyDataSetChanged();
             }
+
+            @Override
+            @SuppressLint("NotifyDataSetChanged")
+            public void onRearranged() {
+                notifyDataSetChanged();
+            }
         };
     }
 
