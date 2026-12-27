@@ -57,10 +57,11 @@ final class FolderFace {
      * @param areaWidth  Width available for icons, in pixels
      * @param areaHeight Height available for icons, in pixels
      * @param slotSize   Preferred size of an icon slot, in pixels
+     * @param maxSlotSize Size from which a larger slot makes no difference, in pixels
      * @param appCount   Number of apps in the folder
      */
     static FolderFace of(int width, int height, int areaWidth, int areaHeight,
-                         int slotSize, int appCount) {
+                         int slotSize, int maxSlotSize, int appCount) {
         if (areaWidth <= 0 || areaHeight <= 0 || slotSize <= 0) {
             return EMPTY;
         }
@@ -80,8 +81,48 @@ final class FolderFace {
         int rows = Math.max(1, areaHeight / slotSize);
         int slots = columns * rows;
 
-        int visible = appCount <= slots ? appCount : slots - 1;
+        if (appCount <= slots) {
+            return fill(columns, rows, areaWidth, areaHeight, maxSlotSize, appCount);
+        }
+
+        int visible = slots - 1;
 
         return new FolderFace(columns, rows, visible, visible, appCount - visible);
+    }
+
+    /**
+     * Everything fits, so the slots grow until they take all the space.
+     */
+    private static FolderFace fill(int maxColumns, int maxRows, int areaWidth, int areaHeight,
+                                   int maxSlotSize, int appCount) {
+        FolderFace best = EMPTY;
+        int bestSize = 0;
+
+        for (int columns = 1; columns <= Math.min(maxColumns, appCount); columns++) {
+            int rows = (appCount + columns - 1) / columns;
+
+            if (rows > maxRows) {
+                continue;
+            }
+
+            int size = Math.min(areaWidth / columns, areaHeight / rows);
+            // larger icons first, then fewer gaps, then more space around the icons
+            int difference = Math.min(size, maxSlotSize) - Math.min(bestSize, maxSlotSize);
+
+            if (difference == 0) {
+                difference = best.columns * best.rows - columns * rows;
+            }
+
+            if (difference == 0) {
+                difference = size - bestSize;
+            }
+
+            if (bestSize == 0 || difference >= 0) {
+                best = new FolderFace(columns, rows, appCount, appCount, 0);
+                bestSize = size;
+            }
+        }
+
+        return best;
     }
 }

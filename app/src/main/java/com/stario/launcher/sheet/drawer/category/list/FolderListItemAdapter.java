@@ -31,13 +31,15 @@ import com.stario.launcher.apps.LauncherApplication;
 import com.stario.launcher.sheet.drawer.RecyclerApplicationAdapter;
 import com.stario.launcher.themes.ThemedActivity;
 import com.stario.launcher.ui.Measurements;
+import com.stario.launcher.ui.icons.AdaptiveIconView;
 
 import java.util.function.Supplier;
 
 public class FolderListItemAdapter extends RecyclerApplicationAdapter {
     // the icons already have an empty margin for their shadow, more is too much on small tiles
     private static final int SMALL_ICON_MARGIN_DP = 0;
-    private static final int ICON_MARGIN_DP = 2;
+    private static final int ICON_MARGIN_DP = 4;
+    private static final int MAX_ICON_SIZE_DP = 84;
     private static final int SLOT_SIZE_DP = 56;
 
     private Category.CategoryItemListener listener;
@@ -82,6 +84,7 @@ public class FolderListItemAdapter extends RecyclerApplicationAdapter {
     FolderFace getFace() {
         return FolderFace.of(size != null ? size.width : 1, size != null ? size.height : 1,
                 areaWidth, areaHeight, Measurements.dpToPx(SLOT_SIZE_DP),
+                Measurements.dpToPx(MAX_ICON_SIZE_DP + 2 * ICON_MARGIN_DP),
                 category != null ? category.getSize() : 0);
     }
 
@@ -108,7 +111,13 @@ public class FolderListItemAdapter extends RecyclerApplicationAdapter {
         boolean small = size == null || FolderFace.isSmall(size.width, size.height);
         int margin = Measurements.dpToPx(small ? SMALL_ICON_MARGIN_DP : ICON_MARGIN_DP);
 
-        View icon = viewHolder.itemView.findViewById(R.id.icon);
+        // the space left around the largest icons is the same on all sides
+        margin = Math.max(margin, (Math.min(getSlotWidth(), height)
+                - Measurements.dpToPx(MAX_ICON_SIZE_DP)) / 2);
+
+        AdaptiveIconView icon = viewHolder.itemView.findViewById(R.id.icon);
+        icon.setSizeRestricted(false);
+
         ViewGroup.MarginLayoutParams iconParams =
                 (ViewGroup.MarginLayoutParams) icon.getLayoutParams();
 
