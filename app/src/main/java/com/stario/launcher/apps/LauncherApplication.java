@@ -80,9 +80,13 @@ public class LauncherApplication implements Comparable<LauncherApplication> {
         return launches.getInt(getLaunchKey(), 0);
     }
 
-    // a work profile copy is counted on its own
     private String getLaunchKey() {
-        return info.packageName + "/" + handle.hashCode();
+        return getLaunchKey(info.packageName, handle);
+    }
+
+    // a work profile copy is counted on its own
+    static String getLaunchKey(String packageName, UserHandle handle) {
+        return packageName + "/" + handle.hashCode();
     }
 
     @NonNull
@@ -131,4 +135,4 @@ public class LauncherApplication implements Comparable<LauncherApplication> {
         int result = getLabel().compareTo(launcherApplication.getLabel());
         return result != 0 ? result : handle.hashCode() - launcherApplication.handle.hashCode();
     }
-}
+}

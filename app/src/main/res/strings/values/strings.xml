@@ -90,6 +90,12 @@
     <string name="return_button">Return</string>
     <string name="proceed_button">Proceed</string>
 
+    <string name="usage_title">Start with your most used apps?</string>
+    <string name="usage_message">Stellar can look at your phone\'s usage history to see which apps you open most, so Most used and search are useful from the start.\n\nIf you allow it:\n• It reads which apps were opened in the last few days. This happens once.\n• It keeps only a number of opens for each app, on this phone. Nothing is sent anywhere.\n• After that it only counts apps you open from Stellar. You can turn usage access off again.\n\nAndroid will open its settings, where you switch on usage access for Stellar and come back.</string>
+    <string name="usage_skip">Skip</string>
+    <string name="usage_allow">Open settings</string>
+    <string name="usage_done">Most used is ready. You can turn usage access off now.</string>
+
     <!-- Notifications pop-up -->
     <string name="read_notifications">Read notifications</string>
     <string name="notifications_access">Stellar needs access to notifications for this feature to work.</string>

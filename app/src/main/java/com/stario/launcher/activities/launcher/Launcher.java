@@ -31,6 +31,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.res.ResourcesCompat;
@@ -47,6 +48,8 @@ import com.stario.launcher.activities.launcher.widgets.glance.extensions.media.M
 import com.stario.launcher.activities.launcher.widgets.glance.extensions.weather.Weather;
 import com.stario.launcher.activities.launcher.widgets.pins.PinnedCategory;
 import com.stario.launcher.activities.settings.Settings;
+import com.stario.launcher.apps.CategoryManager;
+import com.stario.launcher.apps.UsageSeed;
 import com.stario.launcher.preferences.Vibrations;
 import com.stario.launcher.sheet.SheetsFocusController;
 import com.stario.launcher.themes.ThemedActivity;
@@ -200,6 +203,14 @@ public class Launcher extends ThemedActivity {
         attachGlance(container);
         attachSearch(container);
         attachClock(container);
+
+        if (UsageSeed.shouldAsk(getApplicationContext())) {
+            main.post(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    new UsageDialog(this).show();
+                }
+            });
+        }
     }
 
     private void attachPinnedCategory(DynamicGridLayout container) {
@@ -385,6 +396,11 @@ public class Launcher extends ThemedActivity {
     protected void onResume() {
         glance.update();
         updateWallpaperZoom(0f);
+
+        UsageSeed.finish(getApplicationContext(), () -> {
+            CategoryManager.getInstance().refreshOrder();
+            Toast.makeText(getApplicationContext(), R.string.usage_done, Toast.LENGTH_LONG).show();
+        });
 
         View root = getRoot();
         root.setVisibility(View.VISIBLE);
