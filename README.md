@@ -1,5 +1,7 @@
 # Stellar
 
+[![Download pre-release](https://img.shields.io/github/v/release/thedhamibro/stellar?include_prereleases&label=download%20pre-release&style=for-the-badge)](https://github.com/thedhamibro/stellar/releases)
+
 An Android launcher forked from [Stario](https://github.com/albu-razvan/Stario) by Răzvan Albu.
 
 It uses Stario as a base, but it doesn't follow Stario's vision. I'm taking it in my own direction, so expect things to look and work differently over time. Stario itself is archived, so please don't send Stellar bugs there.
