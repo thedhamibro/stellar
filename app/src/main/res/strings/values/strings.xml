@@ -182,6 +182,12 @@
     <string name="personalization">Personalization</string>
     <string name="sports">Sports</string>
 
+    <!-- Folder order -->
+    <string name="folder_sort">Sort apps in folders</string>
+    <string name="most_used">Most used</string>
+    <string name="sort_alphabetical">A to Z</string>
+    <string name="sort_custom">Custom</string>
+
     <!-- Applications -->
     <string name="uninstall">Uninstall</string>
     <string name="hide">Hide</string>

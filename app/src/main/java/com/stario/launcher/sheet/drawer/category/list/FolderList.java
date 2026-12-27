@@ -111,6 +111,10 @@ public class FolderList extends DrawerPage {
 
             @Override
             public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
+                if (!adapter.isMovable(viewHolder)) {
+                    return 0;
+                }
+
                 return makeFlag(ItemTouchHelper.ACTION_STATE_DRAG, ItemTouchHelper.DOWN | ItemTouchHelper.UP | ItemTouchHelper.START | ItemTouchHelper.END);
             }
 
@@ -144,6 +148,22 @@ public class FolderList extends DrawerPage {
         CategoryManager.getInstance().addOnReadyListener(this::showLayout);
 
         return rootView;
+    }
+
+    // back from an app or from the settings
+    @Override
+    public void onResume() {
+        super.onResume();
+
+        CategoryManager.getInstance().refreshOrder();
+    }
+
+    // called when the drawer closes, so the new order is ready before it opens again
+    @Override
+    public void scrollToTop() {
+        super.scrollToTop();
+
+        CategoryManager.getInstance().refreshOrder();
     }
 
     @Override

@@ -82,6 +82,13 @@ public class FolderListItemAdapter extends RecyclerApplicationAdapter {
                         recyclerView.post(() -> notifyDataSetChanged());
                     }
                 }
+
+                @Override
+                public void onRearranged() {
+                    if (recyclerView != null) {
+                        recyclerView.post(() -> notifyDataSetChanged());
+                    }
+                }
             };
 
             category.addCategoryItemListener(listener);
@@ -134,6 +141,14 @@ public class FolderListItemAdapter extends RecyclerApplicationAdapter {
     @Override
     protected LauncherApplication getApplication(int index) {
         return category != null ? category.get(index) : LauncherApplication.FALLBACK_APP;
+    }
+
+    // the same app is also in its own folder, and shared elements are matched by name
+    @Override
+    protected String getTransitionName(@NonNull LauncherApplication application) {
+        String name = super.getTransitionName(application);
+
+        return category.isVirtual() ? name + category.identifier : name;
     }
 
     @Override

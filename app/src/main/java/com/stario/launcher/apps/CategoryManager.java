@@ -67,6 +67,10 @@ public final class CategoryManager {
     private final SharedPreferences customCategoryNames;
     private final SharedPreferences remappedCategories;
     private final List<Category> categories;
+    private final MostUsedCategory mostUsed;
+    private final Runnable orderRefresher;
+
+    private String mostUsedName;
 
     private CategoryManager(@NonNull Stario stario) {
         this.categories = Collections.synchronizedList(new ArrayList<>());
@@ -75,9 +79,11 @@ public final class CategoryManager {
         this.resolvedCategoryResources = new HashMap<>();
         this.profileListeners = new HashMap<>();
         this.categoryListeners = new ArrayList<>();
+        this.orderRefresher = this::updateOrder;
 
         CategoryMappings.from(stario);
         comparator = CategoryMappings.getCategoryComparator();
+        mostUsed = new MostUsedCategory();
 
         for (ProfileApplicationManager manager : ProfileManager.getInstance().getProfiles()) {
             registerProfile(manager);
@@ -111,6 +117,8 @@ public final class CategoryManager {
                 instance.resolvedCategoryResources.put(Utils.intToUUID(id).toString(),
                         stario.getResources().getString(resource))
         );
+        // kept apart from the names above, or apps could be moved into it by name
+        instance.mostUsedName = stario.getResources().getString(R.string.most_used);
 
         return instance;
     }
@@ -128,17 +136,60 @@ public final class CategoryManager {
             @Override
             public void onUpdated(LauncherApplication application) {
                 for (Category category : categories) {
-                    if (category.applications.contains(application)) {
-                        for (Category.CategoryItemListener itemListener : category.listeners) {
-                            itemListener.onUpdated(application);
-                        }
+                    notifyUpdated(category, application);
+                }
+
+                notifyUpdated(mostUsed, application);
+            }
+
+            private void notifyUpdated(Category category, LauncherApplication application) {
+                if (category.applications.contains(application)) {
+                    for (Category.CategoryItemListener itemListener : category.listeners) {
+                        itemListener.onUpdated(application);
                     }
                 }
             }
         };
 
         manager.addApplicationListener(listener);
+        manager.addOnReadyListener(m -> refreshOrder());
         profileListeners.put(manager.handle, listener);
+    }
+
+    /**
+     * Sorts the apps again if the launch counts or the {@link SortMode} changed.
+     * Runs later on the UI thread, multiple calls in a row only sort once.
+     */
+    public void refreshOrder() {
+        UiUtils.removeUICallback(orderRefresher);
+        UiUtils.post(orderRefresher);
+    }
+
+    private void updateOrder() {
+        CategoryMappings.reloadSortMode();
+
+        for (Category category : categories) {
+            category.sort();
+        }
+
+        // the last profile to load refreshes again
+        if (isReady()) {
+            mostUsed.update(categories);
+        }
+    }
+
+    // while loading, wait for the whole list instead of refreshing for every app
+    private void refreshOrderIfReady() {
+        if (isReady()) {
+            refreshOrder();
+        }
+    }
+
+    /**
+     * @return The category with the most opened apps. Empty if nothing was opened yet.
+     */
+    public Category getMostUsed() {
+        return mostUsed;
     }
 
     private void unregisterProfile(UserHandle handle) {
@@ -181,6 +232,10 @@ public final class CategoryManager {
     }
 
     public Category get(UUID identifier) {
+        if (mostUsed.identifier.equals(identifier)) {
+            return mostUsed;
+        }
+
         for (Category category : categories) {
             if (category.identifier.equals(identifier)) {
                 return category;
@@ -227,6 +282,10 @@ public final class CategoryManager {
     }
 
     public String getCategoryName(UUID identifier) {
+        if (mostUsed.identifier.equals(identifier)) {
+            return mostUsedName;
+        }
+
         String name = customCategoryNames.getString(identifier.toString(), null);
 
         if (name == null) {
@@ -400,6 +459,8 @@ public final class CategoryManager {
 
                 Category category = get(index);
                 category.addApplication(application);
+
+                refreshOrderIfReady();
             });
         }
     }
@@ -424,6 +485,8 @@ public final class CategoryManager {
                         listener.onRemoved(category);
                     }
                 }
+
+                refreshOrderIfReady();
             });
         }
     }

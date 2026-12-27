@@ -17,6 +17,7 @@
 
 package com.stario.launcher.sheet.drawer.category.list;
 
+import android.annotation.SuppressLint;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -49,11 +50,14 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
     private static final float TARGET_ELEVATION = 10;
     private static final float TARGET_SCALE = 0.9f;
 
+    private final Category.CategoryItemListener mostUsedListener;
     private final CategoryManager.CategoryListener listener;
     private final CategoryManager categoryManager;
     private final ThemedActivity activity;
     private final FolderList folderList;
     private final Folder folder;
+
+    private boolean showMostUsed;
 
     public FolderListAdapter(ThemedActivity activity, FolderList folderList) {
         super(activity);
@@ -69,7 +73,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
             @Override
             public void onCreated(Category category) {
-                int index = categoryManager.indexOf(category);
+                int index = getPosition(category);
 
                 if (index >= 0) {
                     UiUtils.post(() -> notifyItemInserted(index));
@@ -78,7 +82,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
             @Override
             public void onChanged(Category category) {
-                int index = categoryManager.indexOf(category);
+                int index = getPosition(category);
 
                 if (index >= 0) {
                     UiUtils.post(() -> notifyItemChanged(index));
@@ -88,7 +92,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
             @Override
             public void onPrepareRemoval(Category category) {
                 if (preparedRemovalIndex < 0) {
-                    preparedRemovalIndex = categoryManager.indexOf(category);
+                    preparedRemovalIndex = getPosition(category);
                 }
             }
 
@@ -106,7 +110,42 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
             }
         };
 
+        this.mostUsedListener = new Category.CategoryItemListener() {
+            @SuppressLint("NotifyDataSetChanged")
+            @Override
+            public void onRearranged() {
+                boolean show = categoryManager.getMostUsed().getSize() > 0;
+
+                if (showMostUsed != show) {
+                    showMostUsed = show;
+
+                    notifyDataSetChanged();
+                }
+            }
+        };
+
         setHasStableIds(true);
+    }
+
+    // The Most used folder is not in the category manager's list,
+    // it only takes the first position here and moves the others by one.
+    private int getOffset() {
+        return showMostUsed ? 1 : 0;
+    }
+
+    private Category getCategory(int position) {
+        return position < getOffset() ? categoryManager.getMostUsed()
+                : categoryManager.get(position - getOffset());
+    }
+
+    private int getPosition(Category category) {
+        int index = categoryManager.indexOf(category);
+
+        return index >= 0 ? index + getOffset() : index;
+    }
+
+    public boolean isMovable(RecyclerView.ViewHolder holder) {
+        return holder.getBindingAdapterPosition() >= getOffset();
     }
 
     public boolean move(RecyclerView.ViewHolder viewHolder, RecyclerView.ViewHolder targetHolder) {
@@ -115,14 +154,15 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
         if (position == target
                 || position == RecyclerView.NO_POSITION
-                || target == RecyclerView.NO_POSITION) {
+                || target == RecyclerView.NO_POSITION
+                || !isMovable(viewHolder) || !isMovable(targetHolder)) {
             return false;
         }
 
         while (position - target != 0) {
             int newTarget = position - ((position - target) > 0 ? 1 : -1);
 
-            categoryManager.swap(position, newTarget);
+            categoryManager.swap(position - getOffset(), newTarget - getOffset());
             notifyItemMoved(position, newTarget);
 
             position = newTarget;
@@ -215,7 +255,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
     @Override
     public void onBind(@NonNull ViewHolder viewHolder, int index) {
-        Category category = categoryManager.get(index);
+        Category category = getCategory(index);
 
         viewHolder.category.setText(categoryManager.getCategoryName(category.identifier));
 
@@ -307,12 +347,17 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
     public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
         categoryManager.addOnCategoryUpdateListener(listener);
 
+        Category mostUsed = categoryManager.getMostUsed();
+        mostUsed.addCategoryItemListener(mostUsedListener);
+        showMostUsed = mostUsed.getSize() > 0;
+
         super.onAttachedToRecyclerView(recyclerView);
     }
 
     @Override
     public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
         categoryManager.removeOnCategoryUpdateListener(listener);
+        categoryManager.getMostUsed().removeCategoryItemListener(mostUsedListener);
         super.onDetachedFromRecyclerView(recyclerView);
     }
 
@@ -328,11 +373,11 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
     @Override
     public long getItemId(int position) {
-        return categoryManager.get(position).identifier.hashCode();
+        return getCategory(position).identifier.hashCode();
     }
 
     @Override
     public int getTotalItemCount() {
-        return categoryManager.size();
+        return categoryManager.size() + getOffset();
     }
 }
