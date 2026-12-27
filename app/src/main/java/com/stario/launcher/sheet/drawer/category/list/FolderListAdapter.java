@@ -95,9 +95,10 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
             @Override
             public void onRemoved(Category category) {
                 if (preparedRemovalIndex >= 0) {
-                    UiUtils.post(() -> notifyItemRemoved(preparedRemovalIndex));
-
+                    int index = preparedRemovalIndex;
                     preparedRemovalIndex = -1;
+
+                    UiUtils.post(() -> notifyItemRemoved(index));
                 } else {
                     //noinspection NotifyDataSetChanged
                     UiUtils.post(() -> notifyDataSetChanged());
