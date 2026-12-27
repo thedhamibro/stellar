@@ -39,7 +39,8 @@ import com.stario.launcher.ui.popup.PopupMenu;
 
 /**
  * Edit mode of the folder grid. A long press selects a folder, which can then be dragged
- * or resized with its size button. While editing, taps select folders instead of opening them.
+ * or resized with its size button and its corners. While editing, taps select folders instead
+ * of opening them.
  */
 final class FolderEditController {
     private static final long DROP_DELAY = 150;
@@ -48,6 +49,7 @@ final class FolderEditController {
             {1, 1}, {2, 1}, {1, 2}, {2, 2}, {3, 2}, {3, 3}, {4, 2}, {4, 4}
     };
 
+    private final ResizeHandleDecoration resizeHandles;
     private final FolderGridLayoutManager manager;
     private final ItemTouchHelper itemTouchHelper;
     private final FolderListAdapter adapter;
@@ -58,6 +60,7 @@ final class FolderEditController {
     private RecyclerView.ViewHolder dragged;
     private boolean longPressed;
     private int pendingTarget;
+    private GridResize resize;
 
     /**
      * The layout manager and the adapter have to be already set.
@@ -72,8 +75,14 @@ final class FolderEditController {
         this.pendingTarget = RecyclerView.NO_POSITION;
         this.dropRunnable = this::moveToPendingTarget;
         this.itemTouchHelper = new ItemTouchHelper(new DragCallback());
+        this.resizeHandles = new ResizeHandleDecoration(activity, manager, this::getResizableTile);
 
-        // The helper goes first. It takes the touches while dragging and lets go
+        recyclerView.addItemDecoration(resizeHandles);
+
+        // The handles go first and take the whole touch, so the others never see it.
+        recyclerView.addOnItemTouchListener(new ResizeListener());
+
+        // The helper goes before the last listener. It takes the touches while dragging and lets go
         // of them when the finger is lifted, which is then handled by the listener below.
         itemTouchHelper.attachToRecyclerView(recyclerView);
         recyclerView.addOnItemTouchListener(new TouchListener());
@@ -95,6 +104,7 @@ final class FolderEditController {
     }
 
     void stop() {
+        cancelResize();
         cancelMove();
         adapter.clearSelection();
 
@@ -169,7 +179,53 @@ final class FolderEditController {
 
         if (position != RecyclerView.NO_POSITION) {
             manager.onTileResized(position);
+            recyclerView.invalidate();
         }
+    }
+
+    // the handles are hidden while the folder is moved around
+    @Nullable
+    private View getResizableTile() {
+        FolderListAdapter.ViewHolder holder = dragged == null ? adapter.getSelectedHolder() : null;
+
+        return holder != null ? holder.itemView : null;
+    }
+
+    private void startResize(@NonNull View tile, boolean fromLeft) {
+        setResize(manager.startResize(tile, fromLeft));
+
+        Vibrations.getInstance().vibrate();
+
+        // cells change their size when rotating
+        activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LOCKED);
+    }
+
+    private void finishResize() {
+        GridResize finished = resize;
+
+        cancelResize();
+
+        if (finished != null && finished.isChanged()) {
+            resize(new FolderSizes.Size(finished.getWidth(), finished.getHeight()));
+        }
+    }
+
+    /**
+     * Drops a resize that is still in progress, the folder keeps its size.
+     */
+    void cancelResize() {
+        if (resize != null) {
+            setResize(null);
+
+            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
+    }
+
+    private void setResize(@Nullable GridResize resize) {
+        this.resize = resize;
+
+        resizeHandles.setResize(resize);
+        recyclerView.invalidate();
     }
 
     // Waits a bit before moving, or folders would jump around while passing over them.
@@ -208,6 +264,89 @@ final class FolderEditController {
     private void cancelMove() {
         recyclerView.removeCallbacks(dropRunnable);
         pendingTarget = RecyclerView.NO_POSITION;
+    }
+
+    private class ResizeListener extends RecyclerView.SimpleOnItemTouchListener {
+        private int pointerId;
+        private float startX;
+        private float startY;
+
+        @Override
+        public boolean onInterceptTouchEvent(@NonNull RecyclerView recyclerView,
+                                             @NonNull MotionEvent event) {
+            if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
+                return false;
+            }
+
+            // in case the end of the last touch was never received
+            cancelResize();
+
+            FolderListAdapter.ViewHolder holder = adapter.getSelectedHolder();
+
+            if (holder == null || dragged != null
+                    || holder.getTouchedSizeButton(event) != null) {
+                return false;
+            }
+
+            int handle = ResizeHandleDecoration.findHandle(holder.itemView,
+                    event.getX(), event.getY());
+
+            if (handle == ResizeHandleDecoration.HANDLE_NONE) {
+                return false;
+            }
+
+            pointerId = event.getPointerId(0);
+            startX = event.getX();
+            startY = event.getY();
+
+            startResize(holder.itemView, handle == ResizeHandleDecoration.HANDLE_LEFT);
+
+            // the drawer and its pages would follow the finger
+            recyclerView.getParent().requestDisallowInterceptTouchEvent(true);
+
+            return true;
+        }
+
+        // If the resize was cancelled the rest of the touch still ends up here, and is ignored.
+        @Override
+        public void onTouchEvent(@NonNull RecyclerView recyclerView, @NonNull MotionEvent event) {
+            if (resize == null) {
+                return;
+            }
+
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    int index = event.findPointerIndex(pointerId);
+
+                    if (index < 0 || getResizableTile() == null) {
+                        cancelResize();
+                    } else if (resize.update(event.getX(index) - startX,
+                            event.getY(index) - startY)) {
+                        Vibrations.getInstance().vibrate();
+                        recyclerView.invalidate();
+                    }
+
+                    break;
+
+                case MotionEvent.ACTION_POINTER_UP:
+                    // the finger on the handle was lifted, but another one was not
+                    if (event.getPointerId(event.getActionIndex()) == pointerId) {
+                        finishResize();
+                    }
+
+                    break;
+
+                case MotionEvent.ACTION_UP:
+                    finishResize();
+
+                    break;
+
+                case MotionEvent.ACTION_CANCEL:
+                    cancelResize();
+
+                    break;
+            }
+        }
     }
 
     private class TouchListener extends RecyclerView.SimpleOnItemTouchListener {

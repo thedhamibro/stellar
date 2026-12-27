@@ -226,6 +226,9 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
                 ((ViewHolder) recyclerView.getChildViewHolder(recyclerView.getChildAt(index)))
                         .updateSizeButton();
             }
+
+            // the resize handles are drawn by a decoration
+            recyclerView.invalidate();
         }
     }
 
@@ -243,24 +246,39 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
      * @return Position of the folder, or {@link RecyclerView#NO_POSITION} if it is gone
      */
     int resizeSelected(@NonNull FolderSizes.Size size) {
-        if (selected == null || recyclerView == null) {
+        ViewHolder holder = getSelectedHolder();
+
+        if (holder == null) {
             return RecyclerView.NO_POSITION;
+        }
+
+        sizes.set(selected, size);
+        holder.adapter.setSize(size);
+        holder.updateSizeButton();
+
+        return holder.getBindingAdapterPosition();
+    }
+
+    /**
+     * @return Holder of the selected folder, or {@code null} if there is none or it is gone
+     */
+    @Nullable
+    ViewHolder getSelectedHolder() {
+        if (selected == null || recyclerView == null) {
+            return null;
         }
 
         for (int index = 0; index < recyclerView.getChildCount(); index++) {
             ViewHolder holder = (ViewHolder) recyclerView
                     .getChildViewHolder(recyclerView.getChildAt(index));
 
-            if (selected.equals(holder.folder)) {
-                sizes.set(selected, size);
-                holder.adapter.setSize(size);
-                holder.updateSizeButton();
-
-                return holder.getBindingAdapterPosition();
+            if (selected.equals(holder.folder)
+                    && holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION) {
+                return holder;
             }
         }
 
-        return RecyclerView.NO_POSITION;
+        return null;
     }
 
     public void focus(RecyclerView.ViewHolder holder) {

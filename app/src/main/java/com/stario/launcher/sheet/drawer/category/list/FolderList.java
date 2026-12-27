@@ -75,6 +75,16 @@ public class FolderList extends DrawerPage {
         CategoryManager.getInstance().refreshOrder();
     }
 
+    // the screen can turn off with a finger still on a resize handle
+    @Override
+    public void onPause() {
+        if (editController != null) {
+            editController.cancelResize();
+        }
+
+        super.onPause();
+    }
+
     // called when the drawer closes, so the new order is ready before it opens again
     @Override
     public void scrollToTop() {
