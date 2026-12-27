@@ -127,6 +127,24 @@
     <!-- Hidden apps pop-up -->
     <string name="hidden_apps">Hidden apps</string>
 
+    <!-- Sorting categories with an AI chat -->
+    <string name="export_categories">Export categories</string>
+    <string name="export_categories_description">Share the app list with an AI chat to sort it</string>
+    <string name="import_categories">Import categories</string>
+    <string name="import_categories_hint">Paste the answer</string>
+    <string name="import_categories_description">Paste the list the AI chat replied with. You can check the changes before they are applied.</string>
+    <string name="import_categories_invalid">Could not read that. Copy the whole answer, from the first [ to the last ], and try again. Nothing was changed.</string>
+    <string name="import_categories_nothing">Nothing to change.</string>
+    <string name="import_categories_review">Apps to move: %1$d</string>
+    <string name="import_categories_done">Apps moved: %1$d</string>
+    <string name="import_categories_new">New categories (%1$d): %2$s</string>
+    <string name="import_categories_unchanged">Already in place: %1$d</string>
+    <string name="import_categories_unanswered">Missing from the answer, left as they are: %1$d</string>
+    <string name="import_categories_skipped">Skipped, not installed or no category given: %1$d</string>
+    <string name="import_categories_move">%1$s: %2$s → %3$s</string>
+    <string name="review_button">Review</string>
+    <string name="apply_button">Apply</string>
+
     <!-- License pop-up -->
     <string name="license">License</string>
     <string name="main_dependencies">Main dependencies</string>
