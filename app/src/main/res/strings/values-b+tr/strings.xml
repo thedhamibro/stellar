@@ -63,12 +63,12 @@
     <string name="proceed_button">Devam Et</string>
 
     <string name="read_notifications">Bildirimleri oku</string>
-    <string name="notifications_access">Bu özelliğin çalışması için Stario\'nun bildirimlere erişmesi gerekir.</string>
+    <string name="notifications_access">Bu özelliğin çalışması için Stellar\'ın bildirimlere erişmesi gerekir.</string>
 
     <string name="location_reasoning">Sistem ayarlarından konum erişimine izin verin.</string>
 
     <string name="use_accessibility">Erişilebilirliği kullan</string>
-    <string name="accessibility_notice">Bu özelliğin çalışması için Stario\'nun erişilebilirlik hizmetlerine erişmesi gerekir.</string>
+    <string name="accessibility_notice">Bu özelliğin çalışması için Stellar\'ın erişilebilirlik hizmetlerine erişmesi gerekir.</string>
 
     <string name="dynamic">Dinamik</string>
     <string name="monochrome">Monokrom</string>
@@ -153,7 +153,7 @@
     <string name="search_hidden_apps">Gizli uygulamaları ara</string>
     <string name="unauthorized">Kagi sunucuları yetkisiz erişim bildirdi. API anahtarınız geçerli mi?</string>
     <string name="to_search">Kagi ile aramak için</string>
-    <string name="kagi_dependency">Stario, arama sonuçlarını sağlamak için Kagi tarafından sağlanan verilere güvenir.</string>
+    <string name="kagi_dependency">Stellar, arama sonuçlarını sağlamak için Kagi tarafından sağlanan verilere güvenir.</string>
     <string name="kagi_api_key">Kagi API anahtarı</string>
     <string name="api_key">API anahtarı</string>
 

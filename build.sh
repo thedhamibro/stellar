@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-APP_NAME="Stario"
+APP_NAME="Stellar"
 SHOULD_SIGN=false
 GRADLE_SIGNING_PROPS=()
 

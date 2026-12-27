@@ -1,3 +1,3 @@
-rootProject.name = "stario"
+rootProject.name = "stellar"
 include ':app'
 include ':hidden'

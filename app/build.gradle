@@ -14,11 +14,11 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.stario.launcher'
+        applicationId 'io.github.thedhamibro.stellar'
         minSdkVersion 29
         targetSdkVersion 36
-        versionCode 97
-        versionName '2.16'
+        versionCode 1
+        versionName '0.1.0'
     }
 
     signingConfigs {
