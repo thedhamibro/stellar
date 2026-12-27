@@ -24,6 +24,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -46,6 +47,16 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.divider.MaterialDividerItemDecoration;
 import com.stario.launcher.R;
+import com.stario.launcher.preferences.Vibrations;
+import android.widget.TextView;
+import android.util.Log;
+import android.net.Uri;
+import android.content.Intent;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+import android.content.ActivityNotFoundException;
+import com.stario.launcher.sheet.drawer.dialog.ApplicationsDialog;
+import com.stario.launcher.ui.common.scrollers.BottomNestedScrollView;
 import com.stario.launcher.preferences.Entry;
 import com.stario.launcher.sheet.drawer.search.recyclers.OnSearchRecyclerVisibilityChangeListener;
 import com.stario.launcher.sheet.drawer.search.recyclers.OnVisibilityChangeListener;
@@ -74,7 +85,13 @@ public class SearchFragment extends Fragment {
 
     public static final String TAG = "SearchFragment";
     public static final String SEARCH_HIDDEN_APPS = "com.stario.SEARCH_HIDDEN_APPS";
+    public static final String QUICK_OPEN_APPS = "com.stario.QUICK_OPEN_APPS";
+    public static final String SEARCH_ON_DRAWER_OPEN = "com.stario.SEARCH_ON_DRAWER_OPEN";
     public static final int MAX_APP_QUERY_ITEMS = 4;
+    private static final long KEYBOARD_DELAY_MS = 250;
+    private static final long KEYBOARD_WAIT_MS = 16;
+    private static final long BAR_TIMEOUT_MS = 500;
+    private boolean showWithKeyboard;
 
     private SearchLayoutTransition searchLayoutTransition;
     private KeyboardHeightProvider heightProvider;
@@ -87,6 +104,7 @@ public class SearchFragment extends Fragment {
     private HomeWatcher homeWatcher;
     private RecyclerView options;
     private RecyclerView apps;
+    private TextView action;
     private RecyclerView web;
     private ViewGroup content;
     private View webContainer;
@@ -171,6 +189,7 @@ public class SearchFragment extends Fragment {
         content.setLayoutTransition(nativeTransitionCast);
 
         apps = root.findViewById(R.id.apps);
+        action = root.findViewById(R.id.action);
 
         GridLayoutManager gridLayoutManager = new GridLayoutManager(activity, MAX_APP_QUERY_ITEMS);
 
@@ -250,6 +269,15 @@ public class SearchFragment extends Fragment {
         });
 
         web.setAdapter(webAdapter);
+
+        ((BottomNestedScrollView) root.findViewById(R.id.scroller)).setOnSwipeDownListener(() -> {
+            Fragment parent = getParentFragment();
+
+            if (isAdded() && parent instanceof ApplicationsDialog) {
+                hideKeyboard();
+                ((ApplicationsDialog) parent).closeSearch();
+            }
+        });
 
         search.setFocusable(true);
         search.setFocusableInTouchMode(true);
@@ -455,41 +483,59 @@ public class SearchFragment extends Fragment {
         }
 
         search.setOnEditorActionListener((view, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_GO) {
-                if (searchPreferences.getBoolean(WebAdapter.SEARCH_RESULTS, false)) {
-                    if (webContainer.getVisibility() != View.VISIBLE) {
-                        searchLayoutTransition.setAnimate(false);
-                        searchLayoutTransition.cancel();
+            boolean enterKey = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER;
 
-                        base.setVisibility(View.GONE);
-                        webContainer.setVisibility(View.VISIBLE);
-                        searching.setVisibility(View.VISIBLE);
-                        unauthorized.setVisibility(View.GONE);
-                    }
-
-                    Editable text = search.getText();
-                    if (text != null && text.length() > 0) {
-                        webAdapter.update(text.toString());
-
-                        return true;
-                    }
-                }
-
-                if (base.getVisibility() == View.VISIBLE) {
-                    return appAdapter.submit() || autosuggestAdapter.submit() || optionAdapter.submit();
-                }
+            if (actionId != EditorInfo.IME_ACTION_GO && !enterKey) {
+                return false;
             }
 
-            return false;
-        });
+            // a hardware key reports both press and release, act only once
+            if (enterKey && event.getAction() != KeyEvent.ACTION_DOWN) {
+                return true;
+            }
 
-        if (!Utils.isMinimumSDK(Build.VERSION_CODES.TIRAMISU)) {
-            search.addOnKeyUp(KeyEvent.KEYCODE_BACK, this::onBackPressed);
-        }
+            Editable text = search.getText();
+            String query = text == null ? "" : text.toString().trim();
+
+            if (query.isEmpty()) {
+                return true;
+            }
+
+            // an address goes to the browser unless an app has exactly that name
+            String url = LinkDetector.toUrl(query);
+            if (url != null && !(base.getVisibility() == View.VISIBLE && appAdapter.hasExactMatch())) {
+                openLink(url);
+
+                return true;
+            }
+
+            if (base.getVisibility() == View.VISIBLE && appAdapter.submit()) {
+                return true;
+            }
+
+            if (searchPreferences.getBoolean(WebAdapter.SEARCH_RESULTS, false)) {
+                if (webContainer.getVisibility() != View.VISIBLE) {
+                    searchLayoutTransition.setAnimate(false);
+                    searchLayoutTransition.cancel();
+
+                    base.setVisibility(View.GONE);
+                    webContainer.setVisibility(View.VISIBLE);
+                    searching.setVisibility(View.VISIBLE);
+                    unauthorized.setVisibility(View.GONE);
+                }
+
+                webAdapter.update(query);
+
+                return true;
+            }
+
+            return autosuggestAdapter.submit(query);
+        });
 
         search.addTextChangedListener(new TextWatcher() {
             private static final int SUGGESTION_PROCESS_INTERVAL = 200;
             private long lastRegisteredTimestamp = 0;
+            private int previousLength = 0;
 
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -516,8 +562,17 @@ public class SearchFragment extends Fragment {
                 });
 
                 if (filteredQuery.equals(query)) {
+                    boolean typing = query.length() > previousLength;
+                    previousLength = query.length();
+
                     if (base.getVisibility() == View.VISIBLE) {
                         appAdapter.update(query);
+                        updateAction(query);
+
+                        if (typing && searchPreferences.getBoolean(QUICK_OPEN_APPS, true)) {
+                            appAdapter.launchFullMatch();
+                        }
+
                         optionAdapter.update(query);
 
                         long timeStamp = System.currentTimeMillis();
@@ -552,17 +607,50 @@ public class SearchFragment extends Fragment {
 
             startPostponedEnterTransition();
 
-            search.post(new Runnable() {
+            search.postDelayed(new Runnable() {
+                private long committedAt;
+
                 @Override
                 public void run() {
+                    // search was closed while waiting
+                    if (!isAdded()) {
+                        return;
+                    }
+
+                    // no keyboard until the drawer is opening, a swipe may be dropped
+                    Fragment parent = getParentFragment();
+                    if (parent instanceof ApplicationsDialog &&
+                            !((ApplicationsDialog) parent).isOpening()) {
+                        committedAt = 0;
+                        search.postDelayed(this, KEYBOARD_WAIT_MS);
+
+                        return;
+                    }
+
+                    if (committedAt == 0) {
+                        committedAt = SystemClock.uptimeMillis();
+                    }
+
                     UiUtils.showKeyboard(search);
 
-                    if (!UiUtils.isKeyboardVisible(search)) {
+                    boolean visible = UiUtils.isKeyboardVisible(search);
+
+                    // the timeout covers a keyboard that never comes, like a hardware one
+                    if (visible || SystemClock.uptimeMillis() - committedAt > BAR_TIMEOUT_MS) {
+                        search.setAlpha(1);
+                    }
+
+                    if (!visible) {
                         search.post(this);
                     }
                 }
-            });
+            }, showWithKeyboard ? 0 : KEYBOARD_DELAY_MS);
         });
+
+        // shown together with the keyboard, so it is never seen waiting at the bottom
+        if (showWithKeyboard) {
+            search.setAlpha(0);
+        }
 
         return root;
     }
@@ -578,16 +666,44 @@ public class SearchFragment extends Fragment {
     }
 
     /**
-     * @return {@code true} if this instance wants to prevent the back event
+     * Shows the answer to a calculation, or a button for a typed address
      */
-    public boolean onBackPressed() {
-        if (!UiUtils.isKeyboardVisible(getView())) {
-            return false;
+    private void updateAction(String query) {
+        String url = LinkDetector.toUrl(query);
+        String result = url == null ? Calculator.evaluate(query) : null;
+
+        if (url != null) {
+            action.setText(getString(R.string.open_link, url));
+            action.setOnClickListener(view -> openLink(url));
+        } else if (result != null) {
+            action.setText(getString(R.string.calculator_result, result));
+            action.setOnClickListener(view -> {
+                Vibrations.getInstance().vibrate();
+
+                ClipboardManager clipboard = activity.getSystemService(ClipboardManager.class);
+                clipboard.setPrimaryClip(ClipData.newPlainText(null, result));
+            });
         }
 
-        UiUtils.hideKeyboard(search);
+        action.setVisibility(url != null || result != null ? View.VISIBLE : View.GONE);
+    }
 
-        return true;
+    private void openLink(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException exception) {
+            Log.e(TAG, "openLink: no app can open " + url);
+        }
+    }
+
+    public void setShowWithKeyboard(boolean showWithKeyboard) {
+        this.showWithKeyboard = showWithKeyboard;
+    }
+
+    public void hideKeyboard() {
+        if (UiUtils.isKeyboardVisible(getView())) {
+            UiUtils.hideKeyboard(search);
+        }
     }
 
     @Override

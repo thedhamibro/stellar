@@ -70,6 +70,9 @@ public class ApplicationsDialog extends SheetDialogFragment {
     private BroadcastReceiver launchSearchReceiver;
     private BroadcastReceiver popStackReceiver;
     private SearchFragment searchFragment;
+    // once per opening, so closing search leaves the drawer usable
+    private boolean searchOpened;
+    private boolean settlingOpen;
     private ThemedActivity activity;
     private ResumeListener listener;
     private FadingEdgeLayout fader;
@@ -144,6 +147,12 @@ public class ApplicationsDialog extends SheetDialogFragment {
 
                     @Override
                     public void onSlide(@NonNull View sheet, float slideOffset) {
+                        // open search as the drawer starts sliding in, not after it lands
+                        if (slideOffset > 0 && !searchOpened) {
+                            searchOpened = true;
+                            openSearchWithDrawer();
+                        }
+
                         if (getType() == SheetType.BOTTOM_SHEET) {
                             searchContainer.setTranslationY((1f - slideOffset) *
                                     -(Measurements.dpToPx(SheetBehavior.COLLAPSED_DELTA_DP)
@@ -162,8 +171,15 @@ public class ApplicationsDialog extends SheetDialogFragment {
                     }
 
                     @Override
+                    public void onSettleToState(@NonNull View sheet, int stateToSettle) {
+                        settlingOpen = stateToSettle == SheetBehavior.STATE_EXPANDED;
+                    }
+
+                    @Override
                     public void onStateChanged(@NonNull View sheet, int newState) {
                         if (newState == SheetBehavior.STATE_COLLAPSED) {
+                            searchOpened = false;
+
                             if (isAdded()) {
                                 try {
                                     getChildFragmentManager()
@@ -188,6 +204,11 @@ public class ApplicationsDialog extends SheetDialogFragment {
                         } else if (newState == SheetBehavior.STATE_EXPANDED) {
                             searchContainer.setTranslationY(0);
                             searchContainer.setTranslationX(0);
+
+                            // left draggable during the swipe, lock it once landed
+                            if (searchFragment != null && searchFragment.isAdded()) {
+                                behavior.setDraggable(false);
+                            }
                         }
                     }
 
@@ -226,12 +247,59 @@ public class ApplicationsDialog extends SheetDialogFragment {
 
         search.setFocusable(false);
         search.setFocusableInTouchMode(false);
-        search.setOnClickListener(view -> showSearch(true));
+        search.setOnClickListener(view -> {
+            showSearch(true);
+            searchFragment.setShowWithKeyboard(true);
+        });
 
         return root;
     }
 
+    /**
+     * @return {@code true} once the drawer is open, or released and on its way there
+     */
+    public boolean isOpening() {
+        SheetBehavior<?> behavior = getBehavior();
+
+        return behavior != null && (behavior.getState() == SheetBehavior.STATE_EXPANDED ||
+                (behavior.getState() == SheetBehavior.STATE_SETTLING && settlingOpen));
+    }
+
+    public void closeSearch() {
+        if (getChildFragmentManager().isStateSaved()) {
+            return;
+        }
+
+        getChildFragmentManager()
+                .popBackStackImmediate(SearchFragment.TAG, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+
+        SheetBehavior<?> behavior = getBehavior();
+        if (behavior != null) {
+            behavior.setDraggable(true);
+        }
+    }
+
+    private void openSearchWithDrawer() {
+        boolean enabled = activity.getApplicationContext()
+                .getSharedPreferences(Entry.SEARCH)
+                .getBoolean(SearchFragment.SEARCH_ON_DRAWER_OPEN, false);
+
+        if (enabled && isAdded() && !getChildFragmentManager().isStateSaved()) {
+            showSearch(false);
+            // the view is created after this, the commit is asynchronous
+            searchFragment.setShowWithKeyboard(true);
+
+            // keep following the finger, the swipe may still be in progress
+            SheetBehavior<?> behavior = getBehavior();
+            if (behavior != null) {
+                behavior.setDraggable(true);
+            }
+        }
+    }
+
     private void showSearch(boolean animate) {
+        searchOpened = true;
+
         FragmentManager manager = getChildFragmentManager();
         FragmentTransaction transaction = manager.beginTransaction();
 
@@ -245,14 +313,15 @@ public class ApplicationsDialog extends SheetDialogFragment {
                     dialog.getOnBackInvokedDispatcher()
                             .registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY,
                                     () -> {
-                                        if (!searchFragment.onBackPressed()) {
-                                            //noinspection deprecation
-                                            dialog.onBackPressed();
+                                        // one Back closes the keyboard and search together
+                                        searchFragment.hideKeyboard();
 
-                                            SheetBehavior<?> behavior = getBehavior();
-                                            if (behavior != null) {
-                                                behavior.setDraggable(true);
-                                            }
+                                        //noinspection deprecation
+                                        dialog.onBackPressed();
+
+                                        SheetBehavior<?> behavior = getBehavior();
+                                        if (behavior != null) {
+                                            behavior.setDraggable(true);
                                         }
                                     });
                 }
@@ -264,6 +333,8 @@ public class ApplicationsDialog extends SheetDialogFragment {
                 return;
             }
         }
+
+        searchFragment.setShowWithKeyboard(false);
 
         long enterDuration = animate ? Animation.MEDIUM.getDuration() : 0;
         Transition enterTransition = new FragmentTransition(true)
@@ -421,6 +492,8 @@ public class ApplicationsDialog extends SheetDialogFragment {
                 expand();
 
                 showSearch(false);
+                // same as the swipe: keyboard at once, bar appears with it
+                searchFragment.setShowWithKeyboard(true);
             }
         };
         popStackReceiver = new BroadcastReceiver() {

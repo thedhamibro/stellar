@@ -142,6 +142,14 @@ public class AutosuggestAdapter extends SuggestionSearchAdapter {
 
     @Override
     public boolean submit() {
+        return submit(currentQuery);
+    }
+
+    /**
+     * Searches the given text with the selected engine. The suggestion list
+     * updates with a delay, so its own query can lag behind the search bar.
+     */
+    public boolean submit(String query) {
         ActivityOptions activityOptions =
                 ActivityOptions.makeBasic();
 
@@ -154,7 +162,7 @@ public class AutosuggestAdapter extends SuggestionSearchAdapter {
 
         Intent intent = new Intent(Intent.ACTION_VIEW,
                 Uri.parse(engine
-                        .getQuery(currentQuery)));
+                        .getQuery(Uri.encode(query))));
 
         if (engine.getIsWebOnly()) {
             configureIntentToLaunchInBrowser(intent);

@@ -20,6 +20,7 @@ package com.stario.launcher.ui.common.scrollers;
 import android.content.Context;
 import android.os.Build;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -27,10 +28,17 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.widget.PreEventNestedScrollView;
 
+import com.stario.launcher.ui.Measurements;
 import com.stario.launcher.utils.Utils;
 
 public class BottomNestedScrollView extends PreEventNestedScrollView {
+    private static final int SWIPE_DOWN_DP = 80;
+
     private boolean nestedScrolling;
+    private Runnable swipeDownListener;
+    private boolean swipeFromTop;
+    private float downX;
+    private float downY;
 
     public BottomNestedScrollView(@NonNull Context context) {
         super(context);
@@ -54,6 +62,42 @@ public class BottomNestedScrollView extends PreEventNestedScrollView {
         setRotation(180);
 
         this.nestedScrolling = false;
+    }
+
+    /**
+     * Called on a downward swipe that starts with nothing left to scroll above
+     */
+    public void setOnSwipeDownListener(@Nullable Runnable listener) {
+        this.swipeDownListener = listener;
+    }
+
+    // only observes the gesture, scrolling and clicks behave as before
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        boolean handled = super.dispatchTouchEvent(event);
+
+        // raw coordinates, this view is rotated
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = event.getRawX();
+                downY = event.getRawY();
+                swipeFromTop = !canScrollVertically(-1);
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                swipeFromTop = false;
+                break;
+            case MotionEvent.ACTION_UP:
+                float distance = event.getRawY() - downY;
+
+                if (swipeDownListener != null && swipeFromTop &&
+                        distance > Measurements.dpToPx(SWIPE_DOWN_DP) &&
+                        distance > Math.abs(event.getRawX() - downX)) {
+                    post(swipeDownListener);
+                }
+                break;
+        }
+
+        return handled;
     }
 
     @Override
