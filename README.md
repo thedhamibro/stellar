@@ -4,7 +4,7 @@ An Android launcher forked from [Stario](https://github.com/albu-razvan/Stario) 
 
 It uses Stario as a base, but it doesn't follow Stario's vision. I'm taking it in my own direction, so expect things to look and work differently over time. Stario itself is archived, so please don't send Stellar bugs there.
 
-It's still early. There are no releases yet, and the app still calls itself Stario on your phone until I get around to renaming it.
+It's still early, so expect bugs. You can get the APK from [releases](https://github.com/thedhamibro/stellar/releases).
 
 ## What's different so far
 
@@ -20,6 +20,7 @@ It's still early. There are no releases yet, and the app still calls itself Star
 **Folders**
 - Sort apps by most used, A to Z or your own order
 - A folder with your most used apps
+- Resize folders by dragging their corners, and pick how many columns you want
 - Export your categories as text, sort them with an AI chat, paste the answer back
 
 **Other**
@@ -32,7 +33,7 @@ You need Java 17 and Android SDK 36. Runs on Android 10 and newer.
 
     bash gradlew assembleDebug
 
-The APK ends up in `app/build/outputs/apk/debug/`. It installs next to the normal Stario, so you won't lose your setup.
+The APK ends up in `app/build/outputs/apk/debug/`. It installs next to the release version, so you won't lose your setup.
 
 ## License
 
