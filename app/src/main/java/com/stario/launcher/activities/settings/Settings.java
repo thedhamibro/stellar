@@ -605,6 +605,14 @@ public class Settings extends ThemedActivity {
                                 .putBoolean(SearchFragment.QUICK_OPEN_APPS, checked)
                                 .apply());
 
+        // Open The Only Match
+        setupSwitch(findViewById(R.id.open_only_match), findViewById(R.id.open_only_match_container),
+                searchPrefs.getBoolean(SearchFragment.OPEN_ONLY_MATCH, true),
+                (button, checked) ->
+                        searchPrefs.edit()
+                                .putBoolean(SearchFragment.OPEN_ONLY_MATCH, checked)
+                                .apply());
+
         // Open Search With Drawer
         setupSwitch(findViewById(R.id.search_on_drawer_open),
                 findViewById(R.id.search_on_drawer_open_container),

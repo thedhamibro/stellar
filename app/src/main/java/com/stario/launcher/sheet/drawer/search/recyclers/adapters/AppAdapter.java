@@ -192,10 +192,29 @@ public class AppAdapter extends RecyclerApplicationAdapter
 
     /**
      * Launches the app whose full name was typed, if the name is unambiguous.
+     *
+     * @return {@code true} if an app was launched
      */
-    public void launchFullMatch() {
-        if (onlyFullMatch != null) {
-            launch(onlyFullMatch);
+    public boolean launchFullMatch() {
+        if (onlyFullMatch == null) {
+            return false;
+        }
+
+        launch(onlyFullMatch);
+
+        return true;
+    }
+
+    public boolean hasOnlyMatch() {
+        return applications.size() == 1;
+    }
+
+    /**
+     * Launches the app that is the only result left, if it still is
+     */
+    public void launchOnlyMatch() {
+        if (hasOnlyMatch()) {
+            launch(applications.get(0));
         }
     }
 

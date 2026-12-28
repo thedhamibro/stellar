@@ -86,11 +86,13 @@ public class SearchFragment extends Fragment {
     public static final String TAG = "SearchFragment";
     public static final String SEARCH_HIDDEN_APPS = "com.stario.SEARCH_HIDDEN_APPS";
     public static final String QUICK_OPEN_APPS = "com.stario.QUICK_OPEN_APPS";
+    public static final String OPEN_ONLY_MATCH = "com.stario.OPEN_ONLY_MATCH";
     public static final String SEARCH_ON_DRAWER_OPEN = "com.stario.SEARCH_ON_DRAWER_OPEN";
     public static final int MAX_APP_QUERY_ITEMS = 4;
     private static final long KEYBOARD_DELAY_MS = 250;
     private static final long KEYBOARD_WAIT_MS = 16;
     private static final long BAR_TIMEOUT_MS = 500;
+    private static final long OPEN_ONLY_MATCH_DELAY_MS = 300;
     private boolean showWithKeyboard;
 
     private SearchLayoutTransition searchLayoutTransition;
@@ -98,6 +100,7 @@ public class SearchFragment extends Fragment {
     private SharedPreferences searchPreferences;
     private ImeAnimationController controller;
     private KeyPreImeListeningEditText search;
+    private Runnable openOnlyMatch;
     private ConstraintLayout searchContainer;
     private RecyclerView suggestions;
     private ThemedActivity activity;
@@ -132,6 +135,8 @@ public class SearchFragment extends Fragment {
 
         homeWatcher = new HomeWatcher(context);
         homeWatcher.setOnHomePressedListener(() -> {
+            cancelOpenOnlyMatch();
+
             if (search != null) {
                 UiUtils.hideKeyboard(search);
             }
@@ -199,6 +204,28 @@ public class SearchFragment extends Fragment {
         AppAdapter appAdapter = new AppAdapter(activity);
 
         apps.setAdapter(appAdapter);
+
+        // a finger on the results means the user is choosing for themselves
+        apps.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+            @Override
+            public boolean onInterceptTouchEvent(@NonNull RecyclerView view, @NonNull MotionEvent event) {
+                cancelOpenOnlyMatch();
+
+                return false;
+            }
+        });
+
+        openOnlyMatch = () -> {
+            Fragment parent = getParentFragment();
+
+            // the drawer may be closing, or something else may be on top of it
+            if (isResumed() && search.hasWindowFocus() &&
+                    base.getVisibility() == View.VISIBLE &&
+                    parent instanceof ApplicationsDialog &&
+                    ((ApplicationsDialog) parent).isOpening()) {
+                appAdapter.launchOnlyMatch();
+            }
+        };
 
         suggestions = root.findViewById(R.id.suggestions);
 
@@ -494,6 +521,8 @@ public class SearchFragment extends Fragment {
                 return true;
             }
 
+            cancelOpenOnlyMatch();
+
             Editable text = search.getText();
             String query = text == null ? "" : text.toString().trim();
 
@@ -547,6 +576,8 @@ public class SearchFragment extends Fragment {
 
             @Override
             public void afterTextChanged(Editable editable) {
+                cancelOpenOnlyMatch();
+
                 scrollView.smoothScrollTo(0, 0, Animation.LONG.getDuration());
 
                 String query = editable.toString();
@@ -569,8 +600,16 @@ public class SearchFragment extends Fragment {
                         appAdapter.update(query);
                         updateAction(query);
 
-                        if (typing && searchPreferences.getBoolean(QUICK_OPEN_APPS, true)) {
-                            appAdapter.launchFullMatch();
+                        boolean opened = typing &&
+                                searchPreferences.getBoolean(QUICK_OPEN_APPS, true) &&
+                                appAdapter.launchFullMatch();
+
+                        // not next to a link or a sum, those are probably what was meant
+                        if (typing && !opened && !query.isBlank() &&
+                                action.getVisibility() != View.VISIBLE &&
+                                appAdapter.hasOnlyMatch() &&
+                                searchPreferences.getBoolean(OPEN_ONLY_MATCH, true)) {
+                            search.postDelayed(openOnlyMatch, OPEN_ONLY_MATCH_DELAY_MS);
                         }
 
                         optionAdapter.update(query);
@@ -656,13 +695,28 @@ public class SearchFragment extends Fragment {
     }
 
     @Override
+    public void onPause() {
+        cancelOpenOnlyMatch();
+
+        super.onPause();
+    }
+
+    @Override
     public void onDestroyView() {
+        cancelOpenOnlyMatch();
+
         suggestions.setAdapter(null);
         options.setAdapter(null);
         apps.setAdapter(null);
         web.setAdapter(null);
 
         super.onDestroyView();
+    }
+
+    private void cancelOpenOnlyMatch() {
+        if (search != null) {
+            search.removeCallbacks(openOnlyMatch);
+        }
     }
 
     /**
