@@ -120,6 +120,8 @@ public class Settings extends ThemedActivity {
     private ActivityResultLauncher<String> backupLauncher;
     private ActivityResultLauncher<String[]> restoreLauncher;
     private BroadcastReceiver batterySaverReceiver;
+    // an import, undo or restore changes settings while this page is open
+    private final Runnable layoutListener = this::updateFolderRows;
 
     public Settings() {
         super();
@@ -146,11 +148,22 @@ public class Settings extends ThemedActivity {
 
         handleOrientation();
         getRoot().post(this::startPostponedEnterTransition);
+
+        FolderSizes.addListener(layoutListener);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        updateFolderRows();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+
+        FolderSizes.removeListener(layoutListener);
 
         if (batterySaverReceiver != null) {
             unregisterReceiver(batterySaverReceiver);
@@ -718,6 +731,14 @@ public class Settings extends ThemedActivity {
         boolean resultsEnabled = searchPrefs.getBoolean(WebAdapter.SEARCH_RESULTS, false);
         searchEngineContainer.setEnabled(!resultsEnabled);
         searchEngineContainer.setAlpha(!resultsEnabled ? 1f : 0.6f);
+    }
+
+    private void updateFolderRows() {
+        updateSortModeName();
+        updateFolderColumns();
+
+        ((MaterialSwitch) findViewById(R.id.most_used_folder))
+                .setChecked(CategoryManager.isMostUsedShown(getApplicationContext()));
     }
 
     private void updateSortModeName() {
