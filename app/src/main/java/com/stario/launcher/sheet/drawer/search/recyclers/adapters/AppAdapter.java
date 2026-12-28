@@ -53,6 +53,7 @@ public class AppAdapter extends RecyclerApplicationAdapter
     private LauncherApplication onlyFullMatch;
     private RecyclerView recyclerView;
     private String currentQuery;
+    private boolean hasCloseMatches;
 
     public AppAdapter(ThemedActivity activity) {
         super(activity, null, InflationType.SYNCED);
@@ -153,6 +154,7 @@ public class AppAdapter extends RecyclerApplicationAdapter
         }
 
         applications = filteredList;
+        hasCloseMatches = !close.isEmpty();
         currentQuery = filterPattern;
 
         Runnable runnable = () -> {
@@ -205,15 +207,20 @@ public class AppAdapter extends RecyclerApplicationAdapter
         return true;
     }
 
-    public boolean hasOnlyMatch() {
-        return applications.size() == 1;
+    /**
+     * A close match next to a real one still counts as a second result
+     *
+     * @param includeClose whether a lone close match counts
+     */
+    public boolean hasOnlyMatch(boolean includeClose) {
+        return applications.size() == 1 && (includeClose || !hasCloseMatches);
     }
 
     /**
      * Launches the app that is the only result left, if it still is
      */
     public void launchOnlyMatch() {
-        if (hasOnlyMatch()) {
+        if (applications.size() == 1) {
             launch(applications.get(0));
         }
     }

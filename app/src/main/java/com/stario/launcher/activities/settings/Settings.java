@@ -62,6 +62,7 @@ import com.stario.launcher.activities.settings.dialogs.categories.ImportCategori
 import com.stario.launcher.activities.settings.dialogs.hide.HideApplicationsDialog;
 import com.stario.launcher.activities.settings.dialogs.icons.IconsDialog;
 import com.stario.launcher.activities.settings.dialogs.license.LicensesDialog;
+import com.stario.launcher.activities.settings.dialogs.search.CloseMatchesDialog;
 import com.stario.launcher.activities.settings.dialogs.search.engine.SearchEngineDialog;
 import com.stario.launcher.activities.settings.dialogs.search.results.SearchResultsDialog;
 import com.stario.launcher.activities.settings.dialogs.sort.FolderColumnsDialog;
@@ -608,10 +609,35 @@ public class Settings extends ThemedActivity {
         // Open The Only Match
         setupSwitch(findViewById(R.id.open_only_match), findViewById(R.id.open_only_match_container),
                 searchPrefs.getBoolean(SearchFragment.OPEN_ONLY_MATCH, true),
-                (button, checked) ->
+                (button, checked) -> {
+                    searchPrefs.edit()
+                            .putBoolean(SearchFragment.OPEN_ONLY_MATCH, checked)
+                            .apply();
+                    updateCloseMatchesState(checked);
+                });
+
+        // Include Close Matches
+        setupSwitch(findViewById(R.id.include_close_matches),
+                findViewById(R.id.include_close_matches_container),
+                searchPrefs.getBoolean(SearchFragment.INCLUDE_CLOSE_MATCHES, false),
+                (button, checked) -> {
+                    // stays off until the warning is accepted
+                    if (checked && !searchPrefs.getBoolean(SearchFragment.INCLUDE_CLOSE_MATCHES, false)) {
+                        button.setChecked(false);
+
+                        new CloseMatchesDialog(this, () -> {
+                            searchPrefs.edit()
+                                    .putBoolean(SearchFragment.INCLUDE_CLOSE_MATCHES, true)
+                                    .apply();
+                            button.setChecked(true);
+                        }).show();
+                    } else {
                         searchPrefs.edit()
-                                .putBoolean(SearchFragment.OPEN_ONLY_MATCH, checked)
-                                .apply());
+                                .putBoolean(SearchFragment.INCLUDE_CLOSE_MATCHES, checked)
+                                .apply();
+                    }
+                });
+        updateCloseMatchesState(searchPrefs.getBoolean(SearchFragment.OPEN_ONLY_MATCH, true));
 
         // Open Search With Drawer
         setupSwitch(findViewById(R.id.search_on_drawer_open),
@@ -621,6 +647,15 @@ public class Settings extends ThemedActivity {
                         searchPrefs.edit()
                                 .putBoolean(SearchFragment.SEARCH_ON_DRAWER_OPEN, checked)
                                 .apply());
+    }
+
+    // only matters while the only match is opened at all
+    private void updateCloseMatchesState(boolean enabled) {
+        View container = findViewById(R.id.include_close_matches_container);
+
+        container.setEnabled(enabled);
+        container.setAlpha(enabled ? 1f : 0.6f);
+        findViewById(R.id.include_close_matches).setEnabled(enabled);
     }
 
     private void initMiscSection() {

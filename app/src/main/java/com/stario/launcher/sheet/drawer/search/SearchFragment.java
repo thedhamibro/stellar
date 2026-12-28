@@ -87,6 +87,7 @@ public class SearchFragment extends Fragment {
     public static final String SEARCH_HIDDEN_APPS = "com.stario.SEARCH_HIDDEN_APPS";
     public static final String QUICK_OPEN_APPS = "com.stario.QUICK_OPEN_APPS";
     public static final String OPEN_ONLY_MATCH = "com.stario.OPEN_ONLY_MATCH";
+    public static final String INCLUDE_CLOSE_MATCHES = "com.stario.INCLUDE_CLOSE_MATCHES";
     public static final String SEARCH_ON_DRAWER_OPEN = "com.stario.SEARCH_ON_DRAWER_OPEN";
     public static final int MAX_APP_QUERY_ITEMS = 4;
     private static final long KEYBOARD_DELAY_MS = 250;
@@ -607,7 +608,8 @@ public class SearchFragment extends Fragment {
                         // not next to a link or a sum, those are probably what was meant
                         if (typing && !opened && !query.isBlank() &&
                                 action.getVisibility() != View.VISIBLE &&
-                                appAdapter.hasOnlyMatch() &&
+                                appAdapter.hasOnlyMatch(searchPreferences
+                                        .getBoolean(INCLUDE_CLOSE_MATCHES, false)) &&
                                 searchPreferences.getBoolean(OPEN_ONLY_MATCH, true)) {
                             search.postDelayed(openOnlyMatch, OPEN_ONLY_MATCH_DELAY_MS);
                         }
