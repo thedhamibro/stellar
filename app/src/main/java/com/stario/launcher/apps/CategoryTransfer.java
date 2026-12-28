@@ -33,6 +33,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -487,6 +488,7 @@ public final class CategoryTransfer {
 
             JSONObject layout = new JSONObject()
                     .put("apps", apps)
+                    .put("names", new JSONObject(CategoryManager.getInstance().getCustomNames()))
                     .put("order", order)
                     .put("sizes", new JSONObject(new FolderSizes(stario).getSaved()))
                     .put("columns", FolderSizes.getColumns(stario));
@@ -540,7 +542,24 @@ public final class CategoryTransfer {
             sizes.put(folder, savedSizes.getString(folder));
         }
 
+        // older copies have no names, then no category is deleted
+        JSONObject savedNames = layout.optJSONObject("names");
+        Map<String, String> names = new HashMap<>();
+        if (savedNames != null) {
+            for (Iterator<String> identifiers = savedNames.keys(); identifiers.hasNext(); ) {
+                String identifier = identifiers.next();
+                names.put(identifier, savedNames.getString(identifier));
+            }
+
+            // before moving, so no app lands in a category without a name
+            CategoryManager.getInstance().addMissingNames(names);
+        }
+
         applyNext(moves.iterator(), new TreeMap<>(), () -> {
+            if (savedNames != null) {
+                CategoryManager.getInstance().deleteEmptyCategories(stario, names.keySet());
+            }
+
             new FolderSizes(stario).replace(sizes);
             FolderSizes.setColumns(stario, columns);
             CategoryManager.getInstance().reorder(order);

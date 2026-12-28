@@ -35,8 +35,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class CategoryManager {
@@ -409,6 +411,13 @@ public final class CategoryManager {
     public UUID addCustomCategory(String name) {
         UUID identifier = getIdentifier(name, true);
         if (identifier == null) {
+            // a category without apps is not listed, but keeps its name
+            for (Map.Entry<String, String> saved : getCustomNames().entrySet()) {
+                if (saved.getValue().equalsIgnoreCase(name)) {
+                    return UUID.fromString(saved.getKey());
+                }
+            }
+
             identifier = UUID.randomUUID();
 
             customCategoryNames.edit()
@@ -420,6 +429,85 @@ public final class CategoryManager {
         }
 
         return identifier;
+    }
+
+    /**
+     * @return Names the user gave to categories, by identifier
+     */
+    Map<String, String> getCustomNames() {
+        Map<String, String> names = new HashMap<>();
+
+        for (Map.Entry<String, ?> entry : customCategoryNames.getAll().entrySet()) {
+            if (entry.getValue() instanceof String) {
+                names.put(entry.getKey(), (String) entry.getValue());
+            }
+        }
+
+        return names;
+    }
+
+    /**
+     * Brings back names that were deleted. Names that still exist are not changed.
+     */
+    void addMissingNames(Map<String, String> names) {
+        SharedPreferences.Editor editor = customCategoryNames.edit();
+
+        names.forEach((identifier, name) -> {
+            if (!customCategoryNames.contains(identifier)) {
+                editor.putString(identifier, name);
+            }
+        });
+
+        editor.apply();
+    }
+
+    /**
+     * Forgets the custom categories that have no apps and are not listed in {@code keep}.
+     * Default categories are never removed. Must be called on the UI thread.
+     */
+    void deleteEmptyCategories(Stario stario, Set<String> keep) {
+        Set<String> used = new HashSet<>();
+
+        // hidden and work apps are not all in a folder, but still belong to one
+        for (ProfileApplicationManager manager : ProfileManager.getInstance().getProfiles()) {
+            for (int index = 0; index < manager.getActualSize(); index++) {
+                used.add(manager.get(index, true).getCategory().toString());
+            }
+        }
+
+        for (String identifier : getCustomNames().keySet()) {
+            if (keep.contains(identifier) || used.contains(identifier) ||
+                    resolvedCategoryResources.containsKey(identifier)) {
+                continue;
+            }
+
+            int index = indexOf(UUID.fromString(identifier));
+            if (index != NO_CATEGORY) {
+                Category category = get(index);
+
+                for (CategoryListener listener : categoryListeners) {
+                    listener.onPrepareRemoval(category);
+                }
+
+                category.clearListeners();
+                categories.remove(index);
+
+                for (CategoryListener listener : categoryListeners) {
+                    listener.onRemoved(category);
+                }
+            }
+
+            customCategoryNames.edit().remove(identifier).apply();
+            // the order of the apps inside it
+            stario.getSharedPreferences(Entry.CATEGORY_MAP, identifier).edit().clear().apply();
+
+            // apps that were uninstalled can still point to it
+            for (Map.Entry<String, ?> entry : remappedCategories.getAll().entrySet()) {
+                if (identifier.equals(entry.getValue())) {
+                    remappedCategories.edit().remove(entry.getKey()).apply();
+                }
+            }
+        }
     }
 
     public void updateCategory(LauncherApplication application, UUID uuid) {
