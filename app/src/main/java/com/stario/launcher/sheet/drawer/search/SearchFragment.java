@@ -93,7 +93,6 @@ public class SearchFragment extends Fragment {
     private static final long KEYBOARD_DELAY_MS = 250;
     private static final long KEYBOARD_WAIT_MS = 16;
     private static final long BAR_TIMEOUT_MS = 500;
-    private static final long OPEN_ONLY_MATCH_DELAY_MS = 300;
     private boolean showWithKeyboard;
 
     private SearchLayoutTransition searchLayoutTransition;
@@ -101,7 +100,6 @@ public class SearchFragment extends Fragment {
     private SharedPreferences searchPreferences;
     private ImeAnimationController controller;
     private KeyPreImeListeningEditText search;
-    private Runnable openOnlyMatch;
     private ConstraintLayout searchContainer;
     private RecyclerView suggestions;
     private ThemedActivity activity;
@@ -136,8 +134,6 @@ public class SearchFragment extends Fragment {
 
         homeWatcher = new HomeWatcher(context);
         homeWatcher.setOnHomePressedListener(() -> {
-            cancelOpenOnlyMatch();
-
             if (search != null) {
                 UiUtils.hideKeyboard(search);
             }
@@ -205,28 +201,6 @@ public class SearchFragment extends Fragment {
         AppAdapter appAdapter = new AppAdapter(activity);
 
         apps.setAdapter(appAdapter);
-
-        // a finger on the results means the user is choosing for themselves
-        apps.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
-            @Override
-            public boolean onInterceptTouchEvent(@NonNull RecyclerView view, @NonNull MotionEvent event) {
-                cancelOpenOnlyMatch();
-
-                return false;
-            }
-        });
-
-        openOnlyMatch = () -> {
-            Fragment parent = getParentFragment();
-
-            // the drawer may be closing, or something else may be on top of it
-            if (isResumed() && search.hasWindowFocus() &&
-                    base.getVisibility() == View.VISIBLE &&
-                    parent instanceof ApplicationsDialog &&
-                    ((ApplicationsDialog) parent).isOpening()) {
-                appAdapter.launchOnlyMatch();
-            }
-        };
 
         suggestions = root.findViewById(R.id.suggestions);
 
@@ -522,8 +496,6 @@ public class SearchFragment extends Fragment {
                 return true;
             }
 
-            cancelOpenOnlyMatch();
-
             Editable text = search.getText();
             String query = text == null ? "" : text.toString().trim();
 
@@ -566,6 +538,7 @@ public class SearchFragment extends Fragment {
             private static final int SUGGESTION_PROCESS_INTERVAL = 200;
             private long lastRegisteredTimestamp = 0;
             private int previousLength = 0;
+            private boolean launched = false;
 
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -577,8 +550,6 @@ public class SearchFragment extends Fragment {
 
             @Override
             public void afterTextChanged(Editable editable) {
-                cancelOpenOnlyMatch();
-
                 scrollView.smoothScrollTo(0, 0, Animation.LONG.getDuration());
 
                 String query = editable.toString();
@@ -601,17 +572,22 @@ public class SearchFragment extends Fragment {
                         appAdapter.update(query);
                         updateAction(query);
 
-                        boolean opened = typing &&
-                                searchPreferences.getBoolean(QUICK_OPEN_APPS, true) &&
-                                appAdapter.launchFullMatch();
+                        // letters still coming in after a launch must not launch again
+                        if (!typing) {
+                            launched = false;
+                        } else if (!launched) {
+                            launched = searchPreferences.getBoolean(QUICK_OPEN_APPS, true) &&
+                                    appAdapter.launchFullMatch();
 
-                        // not next to a link or a sum, those are probably what was meant
-                        if (typing && !opened && !query.isBlank() &&
-                                action.getVisibility() != View.VISIBLE &&
-                                appAdapter.hasOnlyMatch(searchPreferences
-                                        .getBoolean(INCLUDE_CLOSE_MATCHES, false)) &&
-                                searchPreferences.getBoolean(OPEN_ONLY_MATCH, true)) {
-                            search.postDelayed(openOnlyMatch, OPEN_ONLY_MATCH_DELAY_MS);
+                            // not next to a link or a sum, those are probably what was meant
+                            if (!launched && !query.isBlank() && isOnScreen() &&
+                                    action.getVisibility() != View.VISIBLE &&
+                                    searchPreferences.getBoolean(OPEN_ONLY_MATCH, true) &&
+                                    appAdapter.hasOnlyMatch(searchPreferences
+                                            .getBoolean(INCLUDE_CLOSE_MATCHES, false))) {
+                                appAdapter.launchOnlyMatch();
+                                launched = true;
+                            }
                         }
 
                         optionAdapter.update(query);
@@ -697,16 +673,7 @@ public class SearchFragment extends Fragment {
     }
 
     @Override
-    public void onPause() {
-        cancelOpenOnlyMatch();
-
-        super.onPause();
-    }
-
-    @Override
     public void onDestroyView() {
-        cancelOpenOnlyMatch();
-
         suggestions.setAdapter(null);
         options.setAdapter(null);
         apps.setAdapter(null);
@@ -715,10 +682,13 @@ public class SearchFragment extends Fragment {
         super.onDestroyView();
     }
 
-    private void cancelOpenOnlyMatch() {
-        if (search != null) {
-            search.removeCallbacks(openOnlyMatch);
-        }
+    // false while the drawer is closing, or something else is on top of it
+    private boolean isOnScreen() {
+        Fragment parent = getParentFragment();
+
+        return isResumed() && search.hasWindowFocus() &&
+                parent instanceof ApplicationsDialog &&
+                ((ApplicationsDialog) parent).isOpening();
     }
 
     /**
