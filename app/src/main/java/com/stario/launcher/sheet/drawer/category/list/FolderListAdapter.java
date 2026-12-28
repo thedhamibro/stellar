@@ -71,6 +71,8 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
     private RecyclerView recyclerView;
     private boolean showMostUsed;
+    // new sizes come from importing categories
+    private final Runnable sizeListener = this::notifyDataSetChanged;
     private Category selected;
     private int columns;
 
@@ -589,6 +591,8 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
         mostUsed.addCategoryItemListener(mostUsedListener);
         showMostUsed = mostUsed.getSize() > 0;
 
+        FolderSizes.addListener(sizeListener);
+
         super.onAttachedToRecyclerView(recyclerView);
     }
 
@@ -598,6 +602,7 @@ public class FolderListAdapter extends AsyncRecyclerAdapter<FolderListAdapter.Vi
 
         categoryManager.removeOnCategoryUpdateListener(listener);
         categoryManager.getMostUsed().removeCategoryItemListener(mostUsedListener);
+        FolderSizes.removeListener(sizeListener);
         super.onDetachedFromRecyclerView(recyclerView);
     }
 

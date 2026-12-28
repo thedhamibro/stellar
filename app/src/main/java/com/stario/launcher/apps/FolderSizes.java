@@ -20,10 +20,15 @@ package com.stario.launcher.apps;
 import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.stario.launcher.Stario;
 import com.stario.launcher.preferences.Entry;
 
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -46,6 +51,8 @@ public final class FolderSizes {
     private static final Pattern FORMAT = Pattern.compile("([1-9])x([1-9])");
     private static final Size DEFAULT = new Size(2, 2);
     private static final Size DEFAULT_MOST_USED = new Size(4, 2);
+
+    private static final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
     private final SharedPreferences preferences;
 
@@ -76,23 +83,73 @@ public final class FolderSizes {
     @NonNull
     public Size get(@NonNull Category category) {
         String saved = preferences.getString(category.identifier.toString(), null);
+        Size size = saved != null ? parse(saved) : null;
 
-        if (saved != null) {
-            Matcher matcher = FORMAT.matcher(saved);
-
-            if (matcher.matches()) {
-                return new Size(Integer.parseInt(matcher.group(1)),
-                        Integer.parseInt(matcher.group(2)));
-            }
+        if (size != null) {
+            return size;
         }
 
         return category.isVirtual() ? DEFAULT_MOST_USED : DEFAULT;
     }
 
+    @NonNull
+    static Size getDefault() {
+        return DEFAULT;
+    }
+
     public void set(@NonNull Category category, @NonNull Size size) {
+        set(category.identifier, size);
+    }
+
+    void set(@NonNull UUID identifier, @NonNull Size size) {
         preferences.edit()
-                .putString(category.identifier.toString(), size.width + "x" + size.height)
+                .putString(identifier.toString(), size.width + "x" + size.height)
                 .apply();
+    }
+
+    /**
+     * @return Every saved size, by category identifier
+     */
+    @NonNull
+    Map<String, ?> getSaved() {
+        return preferences.getAll();
+    }
+
+    /**
+     * Folders that are not listed go back to the default size
+     */
+    void replace(@NonNull Map<String, String> saved) {
+        SharedPreferences.Editor editor = preferences.edit().clear();
+        saved.forEach(editor::putString);
+        editor.apply();
+    }
+
+    /**
+     * Told when sizes were changed by something other than the drawer
+     */
+    public static void addListener(@NonNull Runnable listener) {
+        listeners.add(listener);
+    }
+
+    public static void removeListener(@NonNull Runnable listener) {
+        listeners.remove(listener);
+    }
+
+    static void notifyListeners() {
+        for (Runnable listener : listeners) {
+            listener.run();
+        }
+    }
+
+    /**
+     * @return The size written as "2x4", or {@code null} if the text is not a size
+     */
+    @Nullable
+    static Size parse(@NonNull String text) {
+        Matcher matcher = FORMAT.matcher(text);
+
+        return matcher.matches() ? new Size(Integer.parseInt(matcher.group(1)),
+                Integer.parseInt(matcher.group(2))) : null;
     }
 
     public static final class Size {
@@ -106,6 +163,23 @@ public final class FolderSizes {
         public Size(int width, int height) {
             this.width = width;
             this.height = height;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+            return width + "x" + height;
+        }
+
+        @Override
+        public boolean equals(Object object) {
+            return object instanceof Size && ((Size) object).width == width &&
+                    ((Size) object).height == height;
+        }
+
+        @Override
+        public int hashCode() {
+            return width * 31 + height;
         }
     }
 }

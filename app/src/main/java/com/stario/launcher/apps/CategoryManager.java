@@ -33,6 +33,7 @@ import com.stario.launcher.utils.Utils;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -489,6 +490,25 @@ public final class CategoryManager {
                 refreshOrderIfReady();
             });
         }
+    }
+
+    /**
+     * Puts the listed folders first, in that order. The rest keep their order after them.
+     */
+    void reorder(List<UUID> order) {
+        List<Category> sorted = new ArrayList<>(categories);
+        sorted.sort(Comparator.comparingInt(category -> {
+            int index = order.indexOf(category.identifier);
+
+            return index >= 0 ? index : order.size();
+        }));
+
+        // the list is a view on some screens, so it is changed in place
+        for (int index = 0; index < sorted.size(); index++) {
+            categories.set(index, sorted.get(index));
+        }
+
+        comparator.updatePermutation();
     }
 
     public void swap(int index1, int index2) {

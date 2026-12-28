@@ -57,6 +57,7 @@ import com.stario.launcher.R;
 import com.stario.launcher.Stario;
 import com.stario.launcher.activities.pages.PageManager;
 import com.stario.launcher.activities.settings.dialogs.HomeScreenDialog;
+import com.stario.launcher.activities.settings.dialogs.categories.ExportCategoriesDialog;
 import com.stario.launcher.activities.settings.dialogs.categories.ImportCategoriesDialog;
 import com.stario.launcher.activities.settings.dialogs.hide.HideApplicationsDialog;
 import com.stario.launcher.activities.settings.dialogs.icons.IconsDialog;
@@ -66,7 +67,6 @@ import com.stario.launcher.activities.settings.dialogs.search.results.SearchResu
 import com.stario.launcher.activities.settings.dialogs.sort.FolderColumnsDialog;
 import com.stario.launcher.activities.settings.dialogs.sort.SortModeDialog;
 import com.stario.launcher.activities.settings.dialogs.theme.ThemeDialog;
-import com.stario.launcher.apps.CategoryTransfer;
 import com.stario.launcher.apps.FolderSizes;
 import com.stario.launcher.apps.IconPackManager;
 import com.stario.launcher.apps.LauncherApplication;
@@ -459,8 +459,28 @@ public class Settings extends ThemedActivity {
         ProfileApplicationManager profile = ProfileManager.getInstance()
                 .getProfile(ProfileManager.getOwner());
 
-        findViewById(R.id.export_categories).setOnClickListener(view ->
-                profile.addOnReadyListener(manager -> shareCategories()));
+        findViewById(R.id.export_categories).setOnClickListener(new View.OnClickListener() {
+            private ExportCategoriesDialog dialog;
+            private boolean showing = false;
+
+            @Override
+            public void onClick(View view) {
+                if (!profile.isReady()) {
+                    return;
+                }
+
+                if (dialog == null) {
+                    dialog = new ExportCategoriesDialog(Settings.this);
+
+                    dialog.setOnDismissListener(dialog -> showing = false);
+                }
+
+                if (!showing) {
+                    dialog.show();
+                    showing = true;
+                }
+            }
+        });
         findViewById(R.id.import_categories).setOnClickListener(new View.OnClickListener() {
             private ImportCategoriesDialog dialog;
             private boolean showing = false;
@@ -483,14 +503,6 @@ public class Settings extends ThemedActivity {
                 }
             }
         });
-    }
-
-    private void shareCategories() {
-        Intent intent = new Intent(Intent.ACTION_SEND);
-        intent.setType("text/plain");
-        intent.putExtra(Intent.EXTRA_TEXT, CategoryTransfer.export());
-
-        startActivity(Intent.createChooser(intent, null));
     }
 
     private void initSearchSection() {

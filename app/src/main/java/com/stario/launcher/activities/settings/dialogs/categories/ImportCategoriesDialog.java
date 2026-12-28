@@ -51,6 +51,8 @@ public class ImportCategoriesDialog extends ActionDialog {
     private EditText answer;
     private View cancel;
     private View paste;
+    private View undoImport;
+    private View restoreExport;
 
     public ImportCategoriesDialog(@NonNull ThemedActivity activity) {
         super(activity);
@@ -67,6 +69,11 @@ public class ImportCategoriesDialog extends ActionDialog {
         proceed = root.findViewById(R.id.proceed);
         cancel = root.findViewById(R.id.cancel);
         paste = root.findViewById(R.id.paste);
+        undoImport = root.findViewById(R.id.undo_import);
+        restoreExport = root.findViewById(R.id.restore_export);
+
+        undoImport.setOnClickListener(view -> restore(CategoryTransfer.BEFORE_IMPORT));
+        restoreExport.setOnClickListener(view -> restore(CategoryTransfer.AT_EXPORT));
 
         answer.addTextChangedListener(new TextWatcher() {
             @Override
@@ -119,6 +126,29 @@ public class ImportCategoriesDialog extends ActionDialog {
         proceed.setText(R.string.review_button);
         summary.setText(R.string.import_categories_description);
         details.setVisibility(View.GONE);
+        updateRestoreButtons();
+    }
+
+    private void updateRestoreButtons() {
+        undoImport.setVisibility(CategoryTransfer.isSaved(activity.getApplicationContext(),
+                CategoryTransfer.BEFORE_IMPORT) ? View.VISIBLE : View.GONE);
+        restoreExport.setVisibility(CategoryTransfer.isSaved(activity.getApplicationContext(),
+                CategoryTransfer.AT_EXPORT) ? View.VISIBLE : View.GONE);
+    }
+
+    private void restore(String slot) {
+        setBusy(true);
+
+        try {
+            CategoryTransfer.restore(activity.getApplicationContext(), slot, () -> {
+                setBusy(false);
+                showEnd(activity.getString(R.string.layout_restored));
+            });
+        } catch (JSONException | IllegalArgumentException exception) {
+            Log.e("ImportCategoriesDialog", "restore", exception);
+            setBusy(false);
+            summary.setText(R.string.layout_restore_failed);
+        }
     }
 
     private void paste() {
@@ -134,7 +164,8 @@ public class ImportCategoriesDialog extends ActionDialog {
         UiUtils.hideKeyboard(answer);
 
         try {
-            plan = CategoryTransfer.read(answer.getText().toString());
+            plan = CategoryTransfer.read(activity.getApplicationContext(),
+                    answer.getText().toString());
         } catch (JSONException exception) {
             Log.e("ImportCategoriesDialog", "review", exception);
             summary.setText(R.string.import_categories_invalid);
@@ -142,7 +173,8 @@ public class ImportCategoriesDialog extends ActionDialog {
             return;
         }
 
-        if (plan.moves.isEmpty()) {
+        if (plan.moves.isEmpty() && plan.resizes.isEmpty() && plan.getColumns() == 0 &&
+                !plan.changesOrder()) {
             finish(R.string.import_categories_nothing);
 
             return;
@@ -161,6 +193,15 @@ public class ImportCategoriesDialog extends ActionDialog {
                     move.getLabel(), move.getOldCategory(), move.getNewCategory()));
         }
 
+        for (CategoryTransfer.Resize resize : plan.resizes) {
+            if (moves.length() > 0) {
+                moves.append('\n');
+            }
+
+            moves.append(activity.getString(R.string.import_categories_resize,
+                    resize.getFolder(), resize.getOldSize(), resize.getNewSize()));
+        }
+
         details.setText(moves);
         details.setVisibility(View.VISIBLE);
     }
@@ -168,16 +209,21 @@ public class ImportCategoriesDialog extends ActionDialog {
     private void apply() {
         setBusy(true);
 
-        CategoryTransfer.apply(plan, () -> {
+        CategoryTransfer.apply(activity.getApplicationContext(), plan, () -> {
             setBusy(false);
             finish(R.string.import_categories_done);
         });
     }
 
     private void finish(int title) {
+        showEnd(describe(title));
+    }
+
+    private void showEnd(String message) {
         finished = true;
 
-        summary.setText(describe(title));
+        summary.setText(message);
+        updateRestoreButtons();
         details.setVisibility(View.GONE);
         cancel.setVisibility(View.GONE);
         proceed.setText(R.string.done);
@@ -188,6 +234,8 @@ public class ImportCategoriesDialog extends ActionDialog {
         answer.setEnabled(!busy);
         cancel.setEnabled(!busy);
         paste.setEnabled(!busy);
+        undoImport.setEnabled(!busy);
+        restoreExport.setEnabled(!busy);
     }
 
     private String describe(int title) {
@@ -198,6 +246,16 @@ public class ImportCategoriesDialog extends ActionDialog {
                     plan.newCategories.size(), String.join(", ", plan.newCategories)));
         }
 
+        appendCount(text, R.string.import_categories_resized, plan.resizes.size());
+
+        if (plan.getColumns() != 0) {
+            text.append('\n').append(activity.getString(R.string.import_categories_columns,
+                    plan.getOldColumns(), plan.getColumns()));
+        }
+
+        if (plan.changesOrder()) {
+            text.append('\n').append(activity.getString(R.string.import_categories_order));
+        }
         appendCount(text, R.string.import_categories_unchanged, plan.getUnchanged());
         appendCount(text, R.string.import_categories_unanswered, plan.getUnanswered());
         appendCount(text, R.string.import_categories_skipped, plan.getSkipped());
