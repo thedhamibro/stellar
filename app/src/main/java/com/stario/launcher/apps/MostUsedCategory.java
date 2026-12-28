@@ -17,6 +17,9 @@
 
 package com.stario.launcher.apps;
 
+import com.stario.launcher.Stario;
+import com.stario.launcher.preferences.Entry;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -29,12 +32,28 @@ final class MostUsedCategory extends Category {
     private static final UUID IDENTIFIER =
             UUID.nameUUIDFromBytes("com.stario.MOST_USED".getBytes());
     private static final int MAX_SIZE = 10;
+    private static final String SHOWN = "com.stario.SHOW_MOST_USED";
 
     MostUsedCategory() {
         super(IDENTIFIER);
     }
 
+    static boolean isShown(Stario stario) {
+        return stario.getSharedPreferences(Entry.DRAWER).getBoolean(SHOWN, true);
+    }
+
+    static void setShown(Stario stario, boolean shown) {
+        stario.getSharedPreferences(Entry.DRAWER).edit().putBoolean(SHOWN, shown).apply();
+    }
+
     void update(List<Category> categories) {
+        // an empty folder is not shown
+        if (!CategoryMappings.isMostUsedShown()) {
+            setApplications(new ArrayList<>());
+
+            return;
+        }
+
         List<LauncherApplication> used = new ArrayList<>();
 
         // hidden and uninstalled apps are not in any category

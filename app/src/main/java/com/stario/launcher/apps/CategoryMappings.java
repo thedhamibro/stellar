@@ -65,6 +65,10 @@ public class CategoryMappings {
         return instance.sortMode;
     }
 
+    static boolean isMostUsedShown() {
+        return MostUsedCategory.isShown(instance.stario);
+    }
+
     static int getLaunchCount(LauncherApplication application) {
         return application.getLaunchCount(instance.launches);
     }

@@ -67,6 +67,7 @@ import com.stario.launcher.activities.settings.dialogs.search.results.SearchResu
 import com.stario.launcher.activities.settings.dialogs.sort.FolderColumnsDialog;
 import com.stario.launcher.activities.settings.dialogs.sort.SortModeDialog;
 import com.stario.launcher.activities.settings.dialogs.theme.ThemeDialog;
+import com.stario.launcher.apps.CategoryManager;
 import com.stario.launcher.apps.FolderSizes;
 import com.stario.launcher.apps.IconPackManager;
 import com.stario.launcher.apps.LauncherApplication;
@@ -458,6 +459,12 @@ public class Settings extends ThemedActivity {
         // Categories. Both need the full app list
         ProfileApplicationManager profile = ProfileManager.getInstance()
                 .getProfile(ProfileManager.getOwner());
+
+        setupSwitch(findViewById(R.id.most_used_folder), findViewById(R.id.most_used_folder_container),
+                CategoryManager.isMostUsedShown(getApplicationContext()),
+                (button, checked) ->
+                        CategoryManager.getInstance()
+                                .setMostUsedShown(getApplicationContext(), checked));
 
         findViewById(R.id.export_categories).setOnClickListener(new View.OnClickListener() {
             private ExportCategoriesDialog dialog;

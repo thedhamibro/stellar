@@ -193,6 +193,15 @@ public final class CategoryManager {
         return mostUsed;
     }
 
+    public static boolean isMostUsedShown(@NonNull Stario stario) {
+        return MostUsedCategory.isShown(stario);
+    }
+
+    public void setMostUsedShown(@NonNull Stario stario, boolean shown) {
+        MostUsedCategory.setShown(stario, shown);
+        refreshOrder();
+    }
+
     private void unregisterProfile(UserHandle handle) {
         LauncherApplicationListener listener = profileListeners.remove(handle);
         ProfileApplicationManager manager = ProfileManager.getInstance().getProfile(handle);
