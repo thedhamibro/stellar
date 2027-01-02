@@ -6,13 +6,15 @@ An Android launcher forked from [Stario](https://github.com/albu-razvan/Stario) 
 
 It uses Stario as a base, but it doesn't follow Stario's vision. I'm taking it in my own direction, so expect things to look and work differently over time. Stario itself is archived, so please don't send Stellar bugs there.
 
-It's still early, so expect bugs. You can get the APK from [releases](https://github.com/thedhamibro/stellar/releases).
+It's still early, so expect bugs. You can get the APK from [releases](https://github.com/thedhamibro/stellar/releases). Updates install over the previous version and keep your settings.
 
 ## What's different so far
 
 **Search**
 - Enter opens the top app, or searches the web if nothing matches
 - Typing an app's full name can open it straight away
+- When only one app matches what you typed, it opens by itself (Settings > Search, on by default)
+- Optional close matches for typos, off by default
 - Apps you open more often come up first
 - Initials work, so `yt` finds YouTube
 - Type `45*12` to get the answer, tap it to copy
@@ -21,12 +23,16 @@ It's still early, so expect bugs. You can get the APK from [releases](https://gi
 
 **Folders**
 - Sort apps by most used, A to Z or your own order
-- A folder with your most used apps
+- A folder with your most used apps, which you can switch off
+- On first start it can fill that folder from your Android usage history, if you allow usage access. You can say no
 - Resize folders by dragging their corners, and pick how many columns you want
 - Export your categories as text, sort them with an AI chat, paste the answer back
+- The export can carry folder sizes, order and columns, and optionally open counts, hidden apps and screen size
+- Every import can be undone, and you can restore the layout from your last export
 
 **Other**
 - Back up and restore settings
+- Double tap to lock works more reliably
 - Updated libraries
 
 ## Building
