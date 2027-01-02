@@ -8,6 +8,19 @@ It uses Stario as a base, but it doesn't follow Stario's vision. I'm taking it i
 
 It's still early, so expect bugs. You can get the APK from [releases](https://github.com/thedhamibro/stellar/releases). Updates install over the previous version and keep your settings.
 
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/home.png" width="180" alt="Home screen">
+  <img src="docs/screenshots/drawer.png" width="180" alt="Category drawer">
+  <img src="docs/screenshots/folder.png" width="180" alt="An open folder">
+</p>
+<p>
+  <img src="docs/screenshots/search-apps.png" width="180" alt="Search finds YouTube with yt">
+  <img src="docs/screenshots/search-calculator.png" width="180" alt="Search as a calculator">
+  <img src="docs/screenshots/settings.png" width="180" alt="Settings">
+</p>
+
 ## What's different so far
 
 **Search**
